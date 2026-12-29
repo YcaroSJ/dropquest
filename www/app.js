@@ -1,5 +1,5 @@
 import { brl, cents, split, balances, settle, pixKey, pixCode, plain, dist, rumo, ponto, metros, periodo } from './logica.js';
-import { link } from './ler.js';
+import { link, simples } from './ler.js';
 
 // chave publicável: pode ficar no app, quem protege os dados são as regras do banco
 const API = 'https://iokttbkjhtcegcpwmzif.supabase.co', CHAVE = 'sb_publishable_A0hxSWTYxswX1bZ68n99Eg_AhJOna_X', sb = supabase.createClient(API, CHAVE);
@@ -7,6 +7,14 @@ const SITE = 'https://ycarosj.github.io/dropquest/';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
 const COL = ['#a78bfa', '#e4e4e7', '#c4b5fd', '#a1a1aa', '#ddd6fe', '#9575f5', '#c9c9d1'];
 const ICON = { map: 'M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', car: 'M3 16v-4l2-5h14l2 5v4zM3 12h18M7 16v3M17 16v3', bag: 'M5 9h14l1 12H4zM8 9V7a4 4 0 0 1 8 0v2', drop: 'M7 3h10v3H7zM8 6c0 2-3 3-3 6v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6c0-3-3-4-3-6M5 14h14', bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', check: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7', seta: 'M12 3l7 17-7-4-7 4z', pin: 'M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12zM12 9v.01' };
+const SIMB = { mapa: 'Local', praia: 'Praia', barraca: 'Acampamento', fogo: 'Churrasco', cerveja: 'Bar', copo: 'Balada', musica: 'Show', festa: 'Festa', comida: 'Comida', teatro: 'Teatro', bola: 'Esporte', jogo: 'Jogos', carro: 'Estrada', aviao: 'Viagem' };
+Object.assign(ICON, { mapa: ICON.map, carro: ICON.car, praia: 'M12 3v2M5 6l1.5 1.5M19 6l-1.500 1.500M8 12a4 4 0 0 1 8 0M3 16c2 0 2-1.500 4.500-1.500S10 16 12 16s2-1.500 4.500-1.500S19 16 21 16M3 20c2 0 2-1.500 4.500-1.500S10 20 12 20s2-1.500 4.500-1.500S19 20 21 20', barraca: 'M12 4L3 20h18zM12 12l-4 8h8z', fogo: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2.500-5 .5 1.500 1 2 2 2 1-2 .5-5 1.500-8z',
+  cerveja: 'M6 8h10v12H6zM16 11h3v6h-3M6 8a2.500 2.500 0 0 1 3-4 3 3 0 0 1 5 0 2.500 2.500 0 0 1 2 4M9.500 12v4M12.500 12v4', copo: 'M5 4h14l-7 9zM12 13v7M8 20h8', musica: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', festa: 'M12 3a6 6 0 0 0-6 6c0 4 3 7 6 7s6-3 6-7a6 6 0 0 0-6-6zM12 16l-1.500 2h3zM12 18v3', comida: 'M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 12h-3c0-4 1-7 3-9v18', teatro: 'M5 4h14v8a7 7 0 0 1-14 0zM9 9v.01M15 9v.01M9 13c1.500 2 4.500 2 6 0',
+  bola: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8l4 3-1.500 4.500h-5L8 11zM12 3v5M16 11l4.500-1.500M14.500 15.500l3 4M9.500 15.500l-3 4M8 11L3.500 9.500', jogo: 'M7 7h10a5 5 0 0 1 4.500 8c-1.500 2.500-3.500 1.500-4.500-.5H7c-1 2-3 3-4.500.5A5 5 0 0 1 7 7zM8 9.500v3M6.500 11h3M15.500 11v.01M18 11v.01', aviao: 'M21 4L3 11l6 3 3 6zM9 14l12-10',
+  sino: 'M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2 2 0 0 0 4 0', gente: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20c0-4 3-6 6-6s6 2 6 6M18 8v6M15 11h6', relogio: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2' });
+// símbolo sugerido pelo nome do evento; a pessoa pode trocar ao criar o rolê
+const PISTAS = [['teatro', /teatro|espetaculo|comedy|stand.?up|circo|musical/], ['praia', /praia|aquatico|piscina|lago|represa|cachoeira/], ['fogo', /churras/], ['barraca', /acampa|camping|trilha|chacara|sitio/], ['jogo', /game|geek|anime|alien/], ['bola', /futebol|corrida|jogo|campeonato|monster trucks/], ['comida', /gastron|jantar|almoco|food|degusta/], ['festa', /reveillon|festa|baile|carnaval|aniversario/], ['copo', /funk|trap|dj |trance|balada|club/], ['cerveja', /bar\b|pub|boteco|cerveja|chopp/], ['aviao', /viagem|tour|passeio/]];
+const sugere = (...t) => { for (const x of t) { const p = PISTAS.find(([, r]) => r.test(simples(x))); if (p) return p[0]; } return 'musica'; };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 const TABS = [['resumo', 'Rolê', 'map'], ['galera', 'Galera', 'car'], ['listas', 'Listas', 'bag'], ['vaquinha', 'Vaquinha', 'drop'], ['contas', 'Contas', 'bill']];
 const native = !!window.Capacitor?.isNativePlatform?.(), ios = /iPhone|iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent);
@@ -82,7 +90,7 @@ const sos = () => q.locs.filter(l => l.lost && l.user_id !== me && vale(l)).map(
 const podeAvisar = !native && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 let avisando = false, instalar = null, alvo = null;
 const sub = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
-const gravaSub = s => { const j = s.toJSON(); return ok(sb.rpc('ligar_avisos', { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth })); };
+const gravaSub = s => { const j = s.toJSON(); return ok(sb.rpc('ligar_avisos', { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth, m: mudos() })); };
 async function ligaAvisos() {
   if (await Notification.requestPermission() !== 'granted') throw new Error('Os avisos estão bloqueados. Libere as notificações nos ajustes do celular');
   const { publica } = await (await fetch(API + '/functions/v1/avisar', { headers: { apikey: CHAVE } })).json(), k = atob(publica.replace(/-/g, '+').replace(/_/g, '/'));
@@ -126,10 +134,13 @@ const av = i => `<span class="av" style="background:${COL[Math.max(0, q.people.f
 const btn = (a, t, c = 'lite', v = '') => `<button class="${c}" data-act="${a}" data-v="${v}">${t}</button>`;
 const head = sub => `<button class="back" data-act="go" data-v="inicio">${ic('back')}Rolês</button><h1>${esc(q.name)}</h1><p>${sub}</p>`;
 const install = () => installed ? '' : `<h2>Baixe o app</h2>${(ios ? ['iphone', 'android'] : ['android', 'iphone']).map((k, i) => btn(k, k === 'iphone' ? 'Instalar no iPhone' : 'Instalar no Android', i ? 'cta lite' : 'cta')).join('')}`;
-const avisos = () => native ? `<h2>Avisos no celular</h2><p>Esta versão ainda não recebe avisos com o app fechado. Para receber, instale pelo Chrome.</p><a class="cta lite" target="_blank" rel="noopener" href="${SITE}">Abrir no Chrome</a>`
-  : !podeAvisar ? (ios && !installed ? '<h2>Avisos no celular</h2><p>No iPhone, instale o app primeiro. Depois abra pelo ícone para ativar.</p>' : '')
-  : avisando ? `<h2>Avisos no celular</h2><div class="row"><div><b>Avisos ligados</b><small>Alguém perdido, Pix, gastos e mudanças no rolê</small></div>${btn('avisosOff', 'Desligar')}</div>`
-  : `<h2>Avisos no celular</h2><p>Saiba na hora quando alguém se perder, pagar ou mudar o rolê.</p>${btn('avisosOn', 'Ativar avisos', 'cta')}`;
+const TIPOS = [['radar', 'Alguém se perdeu', 'mapa'], ['vaquinha', 'Pix enviado e confirmado', 'drop'], ['contas', 'Gasto novo', 'bill'], ['galera', 'Gente nova no rolê', 'gente'], ['resumo', 'Mudança de data e lembrete da véspera', 'relogio']];
+const mudos = () => { try { return JSON.parse(localStorage.mudos || '[]'); } catch { return []; } };
+const avisos = () => native ? `<p>Esta versão não recebe avisos com o app fechado. Para receber, instale pelo Chrome.</p><a class="cta" target="_blank" rel="noopener" href="${SITE}">Abrir no Chrome</a>`
+  : !podeAvisar ? `<p>${ios && !installed ? 'No iPhone, instale o app primeiro. Depois abra pelo ícone para ativar.' : 'Este navegador não recebe avisos. No Android, use o Chrome.'}</p>${ios && !installed ? btn('iphone', 'Instalar no iPhone', 'cta') : ''}`
+  : `<p>${avisando ? 'Escolha o que chega neste celular.' : 'Receba mesmo com o app fechado. Escolha o que quer saber:'}</p>${TIPOS.map(([k, t, s]) => `<label class="row"><span class="simb" style="--c:var(--soft)">${ic(s)}</span><div><b>${t}</b></div><input type="checkbox" data-tipo="${k}" ${mudos().includes(k) ? '' : 'checked'}></label>`).join('')}${avisando ? btn('avisosOff', 'Desligar todos', 'cta lite') : btn('avisosOn', 'Ativar avisos', 'cta')}`;
+const CORES = [['#7c3aed', '#fff', 'Roxo'], ['#c4b5fd', '#131317', 'Lilás'], ['#f1eff7', '#131317', 'Branco'], ['#6b6a78', '#fff', 'Cinza'], ['#4c1d95', '#fff', 'Roxo escuro']];
+const simb = (s, c = 0) => { const [bg, t] = CORES[c] || CORES[0]; return `<span class="simb" style="--c:${bg};--t:${t}">${ic(SIMB[s] ? s : 'mapa')}</span>`; };
 const LOG = { 'expenses insert': l => `${nm(l.actor)} registrou ${esc(l.label)}, ${brl(l.v)}`, 'expenses delete': l => `${nm(l.actor)} removeu ${esc(l.label)}, ${brl(l.v)}`, 'payments insert': l => l.actor === q.boss ? `${nm(l.actor)} separou a própria parte, ${brl(l.v)}` : `${nm(l.actor)} avisou que pagou ${brl(l.v)}`, 'payments update': l => `${nm(l.actor)} confirmou ${brl(l.v)} de ${nm(l.target)}`, 'payments delete': l => `${nm(l.actor)} desfez o pagamento de ${nm(l.target)}, ${brl(l.v)}` };
 
 const V = {
@@ -141,13 +152,13 @@ const V = {
     <label>Senha<input id="aPass" type="password" required minlength="6" autocomplete="${signup ? 'new' : 'current'}-password"></label>
     <p class="err" role="alert"></p><button class="cta">${signup ? 'Criar conta' : 'Entrar'}</button></form>${btn('mode', signup ? 'Já tenho conta' : 'Criar uma conta', 'cta lite')}${install()}`],
   inicio: () => [`<h1>Bora pra onde?</h1><p>${list.length ? pl(list.length, 'rolê marcado', 'rolês marcados') : 'Nenhum rolê ainda'}</p>`,
-    list.map(r => { const n = r.members.reduce((a, m) => a + (m.r === 'sim' ? 1 + m.x : 0), 0); return `<button class="quest" data-act="open" data-v="${r.id}"><span class="big">${esc(r.name)}</span>${day(r)}<small class="note">${left(r)}, ${pl(n, 'pessoa confirmada', 'pessoas confirmadas')}</small>${r.lost ? '<b class="err">Tem gente perdida. Toque para achar</b>' : ''}</button>`; }).join('') +
-    btn('newQuest', 'Criar rolê', 'cta') + btn('go', 'Ver eventos em Goiânia', 'cta lite', 'eventos') + btn('openJoin', 'Tenho um convite', 'cta lite') + avisos() + install() + `<p style="margin-top:26px">${btn('logout', 'Sair da conta')}</p>`],
+    list.map(r => { const n = r.members.reduce((a, m) => a + (m.r === 'sim' ? 1 + m.x : 0), 0); return `<button class="quest" data-act="open" data-v="${r.id}">${simb(r.simbolo, r.cor)}<span><span class="big">${esc(r.name)}</span>${day(r)}<small class="note">${left(r)}, ${pl(n, 'pessoa confirmada', 'pessoas confirmadas')}</small>${r.lost ? '<b class="err">Tem gente perdida. Toque para achar</b>' : ''}</span></button>`; }).join('') +
+    btn('newQuest', 'Criar rolê', 'cta') + btn('go', 'Ver eventos em Goiânia', 'cta lite', 'eventos') + btn('openJoin', 'Tenho um convite', 'cta lite') + install() + `<p style="margin-top:26px">${btn('logout', 'Sair da conta')}</p>`],
   eventos: () => {
     const [de, ate] = periodo(filtro, hoje()), l = agenda.events.filter(e => e.d <= ate && (e.e || e.d) >= de);
     return [`<button class="back" data-act="go" data-v="inicio">${ic('back')}Rolês</button><h1>Eventos</h1><p>${pl(l.length, 'evento', 'eventos')} em Goiânia e região</p>`, `<div class="seg" role="group" aria-label="Período">${[['tudo', 'Tudo'], ['hoje', 'Hoje'], ['fds', 'Fim de semana'], ['mes', '30 dias']].map(([k, t]) => `<button data-act="filtro" data-v="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>
     ${btn('openLink', 'Já tenho o link de um evento', 'cta lite')}
-    ${l.map(e => { const ok = link(e.u); return `<div class="ev"><span class="big">${esc(e.n)}</span><b>${dia(e.d)}${e.e ? ` até ${dia(e.e)}` : ''}${e.t ? `, ${esc(e.t)}` : ''}</b><small class="note">${esc(e.p)}</small><div class="pair">${btn('fromEvent', 'Criar rolê', 'lite', esc(e.u))}${ok ? `<a class="lite" target="_blank" rel="noopener" href="${esc(ok.url)}">Ver ingresso</a>` : ''}</div></div>`; }).join('') || '<p style="margin-top:24px">Nenhum evento nesse período. Tente outro filtro.</p>'}
+    ${l.map(e => { const ok = link(e.u); return `<div class="ev"><div class="topo">${simb(sugere(e.n, e.p))}<div><span class="big">${esc(e.n)}</span><b>${dia(e.d)}${e.e ? ` até ${dia(e.e)}` : ''}${e.t ? `, ${esc(e.t)}` : ''}</b><small class="note">${esc(e.p)}</small></div></div><div class="pair">${btn('fromEvent', 'Criar rolê', 'lite', esc(e.u))}${ok ? `<a class="lite" target="_blank" rel="noopener" href="${esc(ok.url)}">Ver ingresso</a>` : ''}</div></div>`; }).join('') || '<p style="margin-top:24px">Nenhum evento nesse período. Tente outro filtro.</p>'}
     <p class="note" style="margin-top:18px">Atualizado em ${new Date(agenda.updated).toLocaleDateString('pt-BR')}. Fontes: ${Object.keys(agenda.sources).map(esc).join(', ')}. Confira data e preço no site antes de ir.</p>`];
   },
   radar: () => {
@@ -210,7 +221,8 @@ const V = {
 
 function render(top) {
   const tab = view === 'radar' ? 'galera' : view, quest = TABS.some(t => t[0] === tab), [h, m] = V[view](), f = document.activeElement, key = f?.dataset?.act && [f.dataset.act, f.dataset.v];
-  $('head').innerHTML = h; $('view').innerHTML = m;
+  const sino = me && view !== 'carregando'; $('head').className = sino ? 'temsino' : '';
+  $('head').innerHTML = h + (sino ? `<button class="sino ${avisando ? '' : 'off'}" data-act="avisos" aria-label="Avisos no celular${avisando ? '' : ', desligados'}">${ic('sino')}</button>` : ''); $('view').innerHTML = m;
   $('hero').className = ['entrar', 'carregando'].includes(view) ? 'tall' : ['inicio', 'resumo', 'vaquinha'].includes(view) ? '' : 'short';
   $('tabs').hidden = !quest;
   $('tabs').innerHTML = TABS.map(([k, t, i]) => `<button data-act="go" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${ic(i)}${t}</button>`).join('');
@@ -262,13 +274,16 @@ function openExp(name = '', item = null) {
   $('fExp').reset(); clearErr('fExp'); fromBuy = item; $('eName').value = name; $('eWho').innerHTML = people();
   const g = going(); $('eParts').innerHTML = (g.length ? g : [me]).map(i => `<label><input type="checkbox" value="${i}" checked>${nm(i)}</label>`).join(''); $('dExp').showModal();
 }
+$('qSimb').innerHTML = Object.entries(SIMB).map(([k, t]) => `<label title="${t}"><input type="radio" name="simb" value="${k}" aria-label="${t}">${ic(k)}</label>`).join('');
+$('qCor').innerHTML = CORES.map(([c, , t], i) => `<label style="--c:${c}" title="${t}"><input type="radio" name="cor" value="${i}" aria-label="${t}"></label>`).join('');
+const marca = (s, c) => { for (const [n, v] of [['simb', s], ['cor', c]]) { const o = [...document.getElementsByName(n)]; (o.find(x => x.value === String(v)) || o[0]).checked = true; } };
 function openQuest(e) {
   editing = e; $('fQuest').reset(); clearErr('fQuest'); $('qTitle').textContent = e ? 'Editar rolê' : 'Criar rolê';
   if (e) { $('qName').value = q.name; $('qPlace').value = q.place; $('qDate').value = q.date; $('qTime').value = q.time; $('qGoal').value = q.goal ? (q.goal / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''; }
-  $('dQuest').showModal();
+  marca(e ? q.simbolo : 'mapa', e ? q.cor : 0); $('dQuest').showModal();
 }
 // abre "Criar rolê" já preenchido com um evento
-function fill(e) { openQuest(false); $('qName').value = e.n.slice(0, 50); $('qPlace').value = e.p.slice(0, 90); $('qDate').value = e.d < hoje() ? hoje() : e.d; $('qTime').value = e.t; }
+function fill(e) { openQuest(false); $('qName').value = e.n.slice(0, 50); $('qPlace').value = e.p.slice(0, 90); $('qDate').value = e.d < hoje() ? hoje() : e.d; $('qTime').value = e.t; marca(sugere(e.n, e.p), 0); }
 let armed = null; // apagar pede dois toques
 const twice = (el, fn) => { if (armed === el) { armed = null; return fn(); } armed = el; const t = el.textContent; el.textContent = 'Toque de novo para confirmar'; setTimeout(() => { if (armed === el) { armed = null; el.textContent = t; } }, 3500); };
 const mineIn = (t, col = 'user_id') => sb.from(t).delete().eq('quest_id', q.id).eq(col, me);
@@ -283,10 +298,11 @@ const A = {
   unshare: () => { unfollow(); save(() => ok(sb.from('locations').delete().eq('quest_id', q.id).eq('user_id', me))); },
   openLost: () => { compass(); $('fLost').reset(); clearErr('fLost'); $('dLost').showModal(); },
   found: () => save(() => ok(sb.from('locations').update({ lost: false, meet: '' }).eq('quest_id', q.id).eq('user_id', me))),
+  avisos: () => { $('avBody').innerHTML = avisos(); if (!$('dAvisos').open) $('dAvisos').showModal(); },
   iphone: () => $('dIphone').showModal(), copySite: (v, e) => A.copy(SITE, e),
   android: async () => { if (!instalar) return $('dAndroid').showModal(); const p = instalar; instalar = null; p.prompt(); },
-  avisosOn: async (v, e) => { e.disabled = true; try { await ligaAvisos(); toast('Avisos ligados neste celular'); } catch (x) { toast(explain(x)); } render(); },
-  avisosOff: async () => { try { await desligaAvisos(); } catch (x) { toast(explain(x)); } render(); },
+  avisosOn: async (v, e) => { e.disabled = true; try { await ligaAvisos(); $('dAvisos').close(); toast('Avisos ligados neste celular'); } catch (x) { $('dAvisos').close(); toast(explain(x)); } render(); },
+  avisosOff: async () => { $('dAvisos').close(); try { await desligaAvisos(); toast('Avisos desligados neste celular'); } catch (x) { toast(explain(x)); } render(); },
   openJoin: () => { $('fJoin').reset(); clearErr('fJoin'); $('dJoin').showModal(); },
   invite: () => { const url = SITE + '?convite=' + q.invite; $('nLink').value = url; $('nZap').href = 'https://wa.me/?text=' + encodeURIComponent(`Bora pro rolê "${q.name}"? Entra aqui: ${url}`); $('dInvite').showModal(); },
   copyLink: (v, e) => A.copy($('nLink').value, e),
@@ -309,6 +325,11 @@ const A = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) A[b.dataset.act](b.dataset.v, b); });
 
+$('dAvisos').addEventListener('change', async e => { // liga ou desliga cada tipo de aviso
+  const k = e.target.dataset.tipo; if (!k) return; const antes = localStorage.mudos || '[]';
+  localStorage.mudos = JSON.stringify(e.target.checked ? mudos().filter(x => x !== k) : [...new Set([...mudos(), k])]);
+  if (avisando) try { await gravaSub(await sub()); } catch (x) { localStorage.mudos = antes; e.target.checked = !e.target.checked; $('dAvisos').close(); toast(explain(x)); }
+});
 // formulário: devolve texto de erro ou grava
 const onForm = (id, fn) => $(id).addEventListener('submit', async e => {
   e.preventDefault(); const f = $(id), b = f.querySelector('.cta'), err = f.querySelector('.err'); b.disabled = true;
@@ -317,7 +338,7 @@ const onForm = (id, fn) => $(id).addEventListener('submit', async e => {
 const saved = async fn => await save(fn) ? '' : 'Não foi salvo. Tente de novo';
 onForm('fQuest', async () => {
   const g = $('qGoal').value.trim(), goal = g ? cents(g) : 0; if (isNaN(goal)) return 'Escreva a meta assim: 1.400,00';
-  const d = { name: $('qName').value.trim(), place: $('qPlace').value.trim(), date: $('qDate').value, time: $('qTime').value, goal }; if (!d.name || !d.place) return 'Preencha o nome e o local';
+  const d = { name: $('qName').value.trim(), place: $('qPlace').value.trim(), date: $('qDate').value, time: $('qTime').value, goal, simbolo: document.querySelector('[name=simb]:checked').value, cor: +document.querySelector('[name=cor]:checked').value }; if (!d.name || !d.place) return 'Preencha o nome e o local';
   if (editing) return saved(() => ok(sb.from('quests').update(d).eq('id', q.id)));
   try { const r = await ok(sb.from('quests').insert(d).select('id').single()); await go('resumo', r.id); } catch (e) { return explain(e); }
 });

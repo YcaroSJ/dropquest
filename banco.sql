@@ -295,4 +295,17 @@ create function lembrar() returns void language sql security definer set search_
 revoke execute on function ligar_avisos, desligar_avisos, avisa, on_aviso, lembrar from public, anon, authenticated;
 grant execute on function ligar_avisos, desligar_avisos to authenticated;
 select cron.schedule('lembrar-vespera', '0 13 * * *', 'select public.lembrar()'); -- 10h em Goiânia
+
+-- personalização: símbolo e cor do rolê, e quais avisos cada celular quer
+alter table quests add simbolo text not null default 'mapa' check (simbolo ~ '^[a-z]{2,10}$'), add cor int not null default 0 check (cor between 0 and 4);
+grant insert (simbolo, cor), update (simbolo, cor) on quests to authenticated;
+alter table push_subs add mudos text[] not null default '{}' check (mudos <@ '{radar,vaquinha,contas,galera,resumo}'::text[]);
+drop function ligar_avisos(text, text, text);
+create function ligar_avisos(e text, p text, a text, m text[] default '{}') returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'entre na sua conta primeiro'; end if;
+  insert into public.push_subs values (e, auth.uid(), p, a, m) on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, mudos = excluded.mudos;
+end $$;
+revoke execute on function ligar_avisos from public, anon, authenticated;
+grant execute on function ligar_avisos to authenticated;
 commit;

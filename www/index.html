@@ -20,6 +20,7 @@
 <label>Local<input id="qPlace" required maxlength="90" placeholder="Endereço ou nome do lugar"></label>
 <div class="pair"><label>Dia<input id="qDate" type="date" required></label><label>Hora<input id="qTime" type="time" required></label></div>
 <label>Meta da vaquinha (opcional)<input id="qGoal" inputmode="decimal" placeholder="1.400,00"></label>
+<fieldset><legend>Símbolo</legend><div class="simbs" id="qSimb"></div></fieldset><fieldset><legend>Cor</legend><div class="cores" id="qCor"></div></fieldset>
 <p class="err" role="alert"></p><button class="cta">Salvar rolê</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
 
 <dialog id="dItem"><form id="fItem"><h2 id="iTitle"></h2>
@@ -46,6 +47,8 @@
 
 <dialog id="dLink"><form id="fLink"><h2>Criar rolê pelo link</h2><p>Funciona com eventos do Sympla, da Zig e da Bilheteria Digital.</p><label>Link do evento<input id="kLink" required autocomplete="off"></label>
 <p class="err" role="alert"></p><button class="cta">Puxar os dados</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
+
+<dialog id="dAvisos"><h2>Avisos no celular</h2><div id="avBody"></div><button class="cta lite" data-act="close">Fechar</button></dialog>
 
 <dialog id="dIphone"><h2>Instalar no iPhone</h2><p>A Apple não deixa baixar direto. São três toques:</p><ol><li>Abra esta página no <b>Safari</b></li><li>Toque em <b>Compartilhar</b>, o quadrado com a seta para cima</li><li>Escolha <b>Adicionar à Tela de Início</b></li></ol><p class="note">Depois abra pelo ícone, entre com a mesma conta e ative os avisos.</p>
 <button class="cta" data-act="copySite">Copiar link para abrir no Safari</button><button class="cta lite" data-act="close">Fechar</button></dialog>

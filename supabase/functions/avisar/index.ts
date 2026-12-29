@@ -22,7 +22,7 @@ Deno.serve(async req => {
     if (req.headers.get('x-gancho') !== s.gancho) return json({ erro: 'negado' }, 401);
     const { para, ...aviso } = await req.json();
     if (!para?.length) return json({ enviados: 0 });
-    const subs = await db(`push_subs?select=*&user_id=in.(${para.join(',')})`);
+    const subs = await db(`push_subs?select=*&user_id=in.(${para.join(',')})&mudos=not.cs.{${aviso.tela}}`);
     const r = await Promise.all(subs.map(async (x: { endpoint: string; p256dh: string; auth: string }) => {
       try {
         const d = webpush.generateRequestDetails({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, JSON.stringify(aviso), { TTL: 21600, urgency: 'high', vapidDetails: { subject: 'https://ycarosj.github.io/dropquest/', publicKey: s.publica, privateKey: s.privada } });
