@@ -21,7 +21,8 @@ if (R) {
     add(g, box(.66, .2, .66), PRETO, -.1, .66, 0, o); add(g, box(.05, .1, .56), BRANCO, .76, .38, 0, { ...glow(0xffffff, .8), ...o }); add(g, box(.04, .08, .56), LILAS, -.76, .4, 0, { ...glow(ROXO, .8), ...o });
     for (const [a, b] of [[-.46, .36], [.46, .36], [-.46, -.36], [.46, -.36]]) { const w = add(g, cyl(.17, .17, .12, 10), PRETO, a, .17, b, o); w.rotation.x = Math.PI / 2; add(w, box(.2, .13, .05), CINZA, 0, 0, 0, o); wheels.push(w); }
     if (bags) { add(g, box(.42, .2, .5), CINZA, -.3, .93, 0); add(g, box(.32, .27, .44), LILAS, .1, .96, 0); add(g, box(.34, .13, .3), FORTE, -.28, 1.09, 0); }
-    return t => { for (const w of wheels) w.rotation.y = t / 130; g.position.y = .06 + Math.sin(t / 110 + x) * .012; };
+    // o carro anda para +x; 153 = raio da roda (.17) x 900, a velocidade da estrada
+    return t => { for (const w of wheels) w.rotation.y = -t / 153; g.position.y = .06 + Math.sin(t / 110 + x) * .012; };
   }
   function road(p, W) { // a paisagem anda e some nas bordas
     add(p, box(W, .3, 3.4), CHAO, 0, -.15); add(p, box(W, .04, 1.5), PRETO, 0, .02, .35);
