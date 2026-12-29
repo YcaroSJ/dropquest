@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>DropQuest</title>
+<meta name="description" content="Organize o próximo rolê com a galera: presença, carros, compras, vaquinha e contas.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://iokttbkjhtcegcpwmzif.supabase.co; connect-src 'self' https://iokttbkjhtcegcpwmzif.supabase.co wss://iokttbkjhtcegcpwmzif.supabase.co">
+<meta name="theme-color" content="#69c3ee">
+<meta name="apple-mobile-web-app-title" content="DropQuest">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/192.png"><link rel="apple-touch-icon" href="icones/180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><div id="app"><div id="scroll"><header id="hero" class="tall"><canvas id="cv" aria-hidden="true"></canvas><div id="head"></div></header><main id="view"></main></div><nav id="tabs" aria-label="Partes do rolê" hidden></nav><div id="toast" role="status"></div></div></div>
+
+<dialog id="dQuest"><form id="fQuest"><h2 id="qTitle"></h2>
+<label>Nome do rolê<input id="qName" required maxlength="50" placeholder="Churras na represa"></label>
+<label>Local<input id="qPlace" required maxlength="90" placeholder="Endereço ou nome do lugar"></label>
+<div class="pair"><label>Dia<input id="qDate" type="date" required></label><label>Hora<input id="qTime" type="time" required></label></div>
+<label>Meta da vaquinha (opcional)<input id="qGoal" inputmode="decimal" placeholder="1.400,00"></label>
+<p class="err" role="alert"></p><button class="cta">Salvar rolê</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
+
+<dialog id="dItem"><form id="fItem"><h2 id="iTitle"></h2>
+<label>O quê<input id="iName" required maxlength="60"></label><label>Quantidade<input id="iQty" maxlength="20" placeholder="2 sacos"></label>
+<label>Quem fica responsável<select id="iWho"></select></label>
+<button class="cta">Adicionar</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
+
+<dialog id="dCar"><form id="fCar"><h2>Colocar meu carro</h2><label>Lugares, contando você<select id="cSeats"><option>2</option><option>4</option><option selected>5</option><option>7</option></select></label>
+<button class="cta">Colocar carro</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
+
+<dialog id="dExp"><form id="fExp"><h2>Registrar gasto</h2>
+<label>Com o quê<input id="eName" required maxlength="60"></label>
+<div class="pair"><label>Valor<input id="eVal" inputmode="decimal" required placeholder="180,00"></label><label>Quem pagou<select id="eWho"></select></label></div>
+<fieldset><legend>Dividir entre</legend><div class="chips" id="eParts"></div></fieldset>
+<label>Foto do comprovante (opcional)<input id="ePhoto" type="file" accept="image/*"></label>
+<p class="err" role="alert"></p><button class="cta">Registrar gasto</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
+
+<dialog id="dJoin"><form id="fJoin"><h2>Entrar num rolê</h2><label>Cole o link do convite<input id="jLink" required></label>
+<p class="err" role="alert"></p><button class="cta">Entrar no rolê</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
+
+<dialog id="dInvite"><h2>Chamar a galera</h2><p>Quem tiver este link entra no rolê e vê tudo dele.</p><label>Link do convite<input id="nLink" readonly></label>
+<a class="cta" id="nZap" target="_blank" rel="noopener">Mandar no WhatsApp</a><button class="cta lite" data-act="copyLink">Copiar link</button><button class="cta lite" data-act="close">Fechar</button></dialog>
+
+<dialog id="dPix"><form id="fPix"><h2>Sua chave Pix</h2><p>Todos deste rolê vão ver a chave para te pagar.</p>
+<label>Tipo<select id="pType"><option value="tel">Celular</option><option value="cpf">CPF ou CNPJ</option><option value="email">E-mail</option><option value="rand">Aleatória</option></select></label>
+<label>Chave<input id="pKey" required maxlength="77" autocomplete="off"></label><div class="pair"><label>Seu nome<input id="pName" required maxlength="25"></label><label>Sua cidade<input id="pCity" required maxlength="15"></label></div>
+<p class="err" role="alert"></p><button class="cta">Salvar chave</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
+
+<dialog id="dPhoto"><img id="bigPhoto" alt="Comprovante"><button class="cta lite" data-act="close">Fechar</button></dialog>
+
+<script src="lib/supabase.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="lib/three.min.js"></script>
+<script type="module" src="app.js"></script>
+<script type="module" src="cena.js"></script>
+</body>
+</html>
