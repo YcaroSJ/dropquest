@@ -25,7 +25,7 @@ if (R) {
     return t => { for (const w of wheels) w.rotation.y = -t / 153; g.position.y = .06 + Math.sin(t / 110 + x) * .012; };
   }
   // easter egg: outdoors da galera na beira da estrada, um por vez
-  const ADS = [['Pampersbank', '#f1eff7', '#6d28d9'], ['Coelho Design', '#6d28d9', '#ffffff'], ['Lua Postes', '#131317', '#c4b5fd'], ['Colunas Ribeiro', '#c4b5fd', '#131317']].map(([name, bg, ink]) => {
+  const ADS = [['Pampersbank', '#f1eff7', '#6d28d9'], ['Coelho Design', '#6d28d9', '#ffffff'], ['Lua Postes', '#131317', '#c4b5fd'], ['Colunas Ribeiro', '#c4b5fd', '#131317'], ["Bela's Trip", '#8b5cf6', '#131317']].map(([name, bg, ink]) => {
     const c = document.createElement('canvas'), x = c.getContext('2d'), map = new T.CanvasTexture(c); c.width = 512; c.height = 232; map.encoding = T.sRGBEncoding; map.anisotropy = 4;
     const draw = () => {
       const lines = name.split(' '); x.fillStyle = bg; x.fillRect(0, 0, 512, 232); x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle';
