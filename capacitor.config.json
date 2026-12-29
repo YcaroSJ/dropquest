@@ -1,1 +1,1 @@
-{ "appId": "br.com.dropquest.app", "appName": "DropQuest", "webDir": "www", "backgroundColor": "#69c3ee" }
+{ "appId": "br.com.dropquest.app", "appName": "DropQuest", "webDir": "www", "backgroundColor": "#0b0b0d", "plugins": { "SystemBars": { "style": "DARK" } } }

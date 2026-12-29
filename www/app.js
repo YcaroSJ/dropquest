@@ -4,14 +4,14 @@ import { brl, cents, split, balances, settle, pixKey, pixCode, plain } from './l
 const sb = supabase.createClient('https://iokttbkjhtcegcpwmzif.supabase.co', 'sb_publishable_A0hxSWTYxswX1bZ68n99Eg_AhJOna_X');
 const SITE = 'https://ycarosj.github.io/dropquest/';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const COL = ['#ffc928', '#ff9a85', '#a9dcf5', '#ffb3d1', '#a5e0b5', '#d3c4ff', '#ffd9a0'];
-const ICON = { map: 'M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', car: 'M3 16v-4l2-5h14l2 5v4zM3 12h18M7 16v3M17 16v3', bag: 'M5 9h14l1 12H4zM8 9V7a4 4 0 0 1 8 0v2', drop: 'M3 10a9 7 0 0 1 18 0zM3 10l6 6M21 10l-6 6M9 15h6v6H9z', bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', check: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7' };
+const COL = ['#a78bfa', '#e4e4e7', '#c4b5fd', '#a1a1aa', '#ddd6fe', '#9575f5', '#c9c9d1'];
+const ICON = { map: 'M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', car: 'M3 16v-4l2-5h14l2 5v4zM3 12h18M7 16v3M17 16v3', bag: 'M5 9h14l1 12H4zM8 9V7a4 4 0 0 1 8 0v2', drop: 'M7 3h10v3H7zM8 6c0 2-3 3-3 6v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6c0-3-3-4-3-6M5 14h14', bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', check: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7' };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 const TABS = [['resumo', 'Rolê', 'map'], ['galera', 'Galera', 'car'], ['listas', 'Listas', 'bag'], ['vaquinha', 'Vaquinha', 'drop'], ['contas', 'Contas', 'bill']];
 const native = !!window.Capacitor?.isNativePlatform?.(), ios = /iPhone|iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent);
 const installed = native || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 
-let me = null, list = [], q = null, view = 'entrar', signup = true, target = .35, redraw = () => {}, channel = null;
+let me = null, list = [], q = null, view = 'entrar', signup = true, redraw = () => {}, channel = null;
 
 // ---------- dados ----------
 function toast(t) { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').className = '', 4500); }
@@ -107,7 +107,7 @@ const V = {
     const sh = shares(), r = raised(), pc = Math.min(100, Math.floor(r / q.goal * 100)), my = payOf(me), v = my ? my.v : sh[me], boss = isBoss(), ids = [...new Set([...going(), ...q.pay.map(p => p.user_id)])];
     const pix = () => { if (!q.pix_key) return `<p style="margin:6px 0">${nm(q.boss)} ainda não cadastrou a chave Pix.</p>`; const code = pixCode({ key: q.pix_key, name: q.pix_name, city: q.pix_city, v }), qr = qrcode(0, 'M'); qr.addData(code); qr.make();
       return `<p style="margin-top:6px">Pix direto para ${nm(q.boss)}, já com o valor.</p><div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true, alt: 'QR Code do Pix' })}</div>${btn('copy', 'Copiar código Pix', 'lite', esc(code))}`; };
-    return [head(pc >= 100 ? 'O drop caiu. Vaquinha fechada!' : 'Quando fechar, o cooler pousa'), `<p class="big" style="font-size:34px;margin-top:18px">${brl(r)}</p><div class="bar" role="img" aria-label="${pc}% da meta"><i style="width:${pc}%"></i></div><p>${pc}% de ${brl(q.goal)}</p>
+    return [head(pc >= 100 ? 'Pote cheio. Vaquinha fechada!' : 'O pote enche a cada Pix confirmado'), `<p class="big" style="font-size:34px;margin-top:18px">${brl(r)}</p><div class="bar" role="img" aria-label="${pc}% da meta"><i style="width:${pc}%"></i></div><p>${pc}% de ${brl(q.goal)}</p>
     ${boss ? `<div class="row"><div><b>Sua chave Pix</b><small>${q.pix_key ? esc(q.pix_key) : 'Sem ela, ninguém consegue te pagar pelo app'}</small></div>${btn('openPix', q.pix_key ? 'Trocar' : 'Cadastrar')}</div>` : ''}
     ${v ? `<div class="pix"><p>Sua parte${w(me) > 1 && !my ? ` (${w(me)} pessoas)` : ''}</p><p class="big">${brl(v)}</p>${my ? `<p style="margin-top:6px">${my.s === 'ok' ? 'Pago e confirmado.' : `Aguardando ${nm(q.boss)} confirmar.`}</p>${my.s === 'wait' ? btn('unpay', 'Ainda não paguei', 'lite', me) : ''}` : boss ? btn('paid', 'Separei a minha parte', 'cta') : pix() + btn('paid', 'Já paguei', 'cta')}</div>` : ''}
     <h2>Quem já pagou</h2>${ids.map(i => { const p = payOf(i); return `<div class="row">${av(i)}<div><b>${nm(i)}</b><small>${brl(p ? p.v : sh[i])}</small>${boss && p ? `<button class="del" data-act="unpay" data-v="${i}">${p.s === 'ok' ? 'Desfazer' : 'Não caiu'}</button>` : ''}</div>${p?.s === 'wait' && boss ? btn('confirm', 'Confirmar', 'lite', i) : `<span class="num">${p ? p.s === 'ok' ? 'Pago' : 'Aguardando' : 'Falta'}</span>`}</div>`; }).join('') || '<p>Ninguém confirmou presença ainda.</p>'}`];
@@ -124,10 +124,9 @@ const V = {
 function render(top) {
   const quest = TABS.some(t => t[0] === view), [h, m] = V[view](), f = document.activeElement, key = f?.dataset?.act && [f.dataset.act, f.dataset.v];
   $('head').innerHTML = h; $('view').innerHTML = m;
-  $('hero').className = ['entrar', 'carregando'].includes(view) ? 'tall' : ['inicio', 'resumo', 'vaquinha'].includes(view) ? '' : 'flat';
+  $('hero').className = ['entrar', 'carregando'].includes(view) ? 'tall' : ['inicio', 'resumo', 'vaquinha'].includes(view) ? '' : 'short';
   $('tabs').hidden = !quest;
   $('tabs').innerHTML = TABS.map(([k, t, i]) => `<button data-act="go" data-v="${k}" ${k === view ? 'aria-current="page"' : ''}>${ic(i)}${t}</button>`).join('');
-  target = quest && q.goal ? Math.min(1, raised() / q.goal) : .35;
   if (top) $('scroll').scrollTop = 0;
   if (key) [...document.querySelectorAll('[data-act]')].find(e => e.dataset.act === key[0] && e.dataset.v === key[1])?.focus({ preventScroll: true });
   $('fAuth')?.addEventListener('submit', auth);
@@ -245,7 +244,7 @@ async function shrink(file) { // foto de celular vira JPEG de até 1600 px
   c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return new Promise(r => c.toBlob(r, 'image/jpeg', .8));
 }
 
-window.setScene = f => { redraw = f; f(); }; window.getTarget = () => target;
+window.setScene = f => { redraw = f; f(); }; window.getScene = () => ({ view, cars: q?.cars.length || 0, progress: q?.goal ? Math.min(1, raised() / q.goal) : 0 });
 const convite = new URLSearchParams(location.search).get('convite');
 if (convite) { localStorage.convite = convite; history.replaceState(null, '', location.pathname); }
 const { data: { session } } = await sb.auth.getSession();

@@ -1,32 +1,108 @@
-{ // ilha 3D: o cooler desce de paraquedas conforme a vaquinha enche
-const cv=document.getElementById('cv');let R;
-try{R=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true})}catch(e){cv.style.display='none'}
-if(R){
- const T=THREE,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,sc=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,60),world=new T.Group();sc.add(world);
- R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=T.sRGBEncoding;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
- sc.add(new T.HemisphereLight(0xffffff,0x7fb6d8,.75));const sun=new T.DirectionalLight(0xfff0d0,.85);sun.position.set(4,8,5);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sc.add(sun);
- const mat=c=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),flatShading:true,roughness:.85}),add=(g,c,x,y,z,p=world)=>{const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m};
- add(new T.CylinderGeometry(3.7,3.7,.1,40),0x2b93cf,0,-.5,0);
- add(new T.CylinderGeometry(2.5,2.75,.35,11),0xffdf9a,0,-.32,0);add(new T.CylinderGeometry(2.1,2.3,.35,10),0x58b368,0,-.08,0);
- [[-1.5,-.5,1],[-1.1,-1.2,1.25],[-.4,-1.55,.9],[1.65,-.6,.85],[-1.75,.3,.75]].forEach(([x,z,s])=>{add(new T.CylinderGeometry(.07,.09,.4,6),0x8a5a3c,x,.28,z);add(new T.ConeGeometry(.42*s,.7*s,7),0x2f8a57,x,.42+.35*s,z);add(new T.ConeGeometry(.3*s,.55*s,7),0x3fa468,x,.42+.75*s,z)});
- add(new T.BoxGeometry(1,.62,.8),0xffffff,.75,.4,-.95);const roof=add(new T.ConeGeometry(.88,.55,4),0xff5233,.75,.98,-.95);roof.rotation.y=Math.PI/4;add(new T.BoxGeometry(.24,.4,.05),0x1c1850,.75,.29,-.54);
- add(new T.BoxGeometry(.4,.08,1.5),0xa9744f,-1.2,-.1,2.3).rotation.y=-.45;
- const car=new T.Group();car.position.set(1.45,.17,.5);car.rotation.y=.7;world.add(car);add(new T.BoxGeometry(.75,.22,.38),0xffc928,0,.14,0,car);add(new T.BoxGeometry(.4,.2,.34),0x1c1850,-.04,.34,0,car);
- [[-.24,.2],[.24,.2],[-.24,-.2],[.24,-.2]].forEach(([x,z])=>{const w=add(new T.CylinderGeometry(.09,.09,.07,10),0x222233,x,.04,z,car);w.rotation.x=Math.PI/2});
- const drop=new T.Group(),chute=new T.Group();world.add(drop);drop.add(chute);
- add(new T.BoxGeometry(.72,.42,.48),0xff5233,0,.21,0,drop);add(new T.BoxGeometry(.78,.12,.54),0xffffff,0,.47,0,drop);
- for(let i=0;i<10;i++){const m=add(new T.SphereGeometry(.95,3,5,i*Math.PI/5,Math.PI/5,0,Math.PI/2.1),i%2?0xffffff:0xff5233,0,1.25,0,chute);m.material.side=T.DoubleSide;m.scale.y=.75;
-  const a=i*Math.PI/5;chute.add(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(Math.cos(a)*.94,1.29,Math.sin(a)*.94),new T.Vector3(Math.cos(a)*.3,.53,Math.sin(a)*.2)]),new T.LineBasicMaterial({color:0x1c1850})))}
- let pos=calm?0:-.6,rot=-.35,drag=null,queued=false;
- const hero=document.getElementById('hero');
- const frame=t=>{queued=false;const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h||document.hidden)return;
-  R.setSize(w,h,false);cam.aspect=w/h;const tall=hero.className==='tall';cam.position.set(0,4.4,tall?14.5:12.5);cam.lookAt(0,tall?1.5:2,0);cam.updateProjectionMatrix();
-  const go=getTarget();pos=calm?go:pos+(go-pos)*.035;const land=Math.max(0,(pos-.93)/.07);
-  drop.position.set(0,.1+(1-pos)*1.55,.75);chute.scale.setScalar(Math.max(.001,1-Math.min(1,land)));
-  if(!calm){drop.rotation.z=Math.sin(t/900)*.09*(1-Math.min(1,land));if(drag===null)rot+=.0016}
-  world.rotation.y=rot;R.render(sc,cam);if(!calm)ask()};
- const ask=()=>{if(!queued){queued=true;requestAnimationFrame(frame)}};
- cv.addEventListener('pointerdown',e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)});cv.addEventListener('pointermove',e=>{if(drag!==null){rot+=(e.clientX-drag)*.01;drag=e.clientX;ask()}});
- for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>drag=null);
- document.addEventListener('visibilitychange',ask);addEventListener('resize',ask);setScene(ask);
-}}
+// Uma cena 3D por tela: estrada, globo, acampamento, comboio, malas, pote e recibo.
+const cv = document.getElementById('cv'), T = THREE;
+let R; try { R = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); } catch { cv.style.display = 'none'; }
+if (R) {
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, sc = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, .1, 80), world = new T.Group(); sc.add(world);
+  R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.outputEncoding = T.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  sc.add(new T.HemisphereLight(0xe9e2ff, 0x2a1a4a, .75));
+  const sun = new T.DirectionalLight(0xffffff, .95); sun.position.set(3, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sc.add(sun);
+  const rim = new T.DirectionalLight(0x8b5cf6, 1.3); rim.position.set(-5, 3, -5); sc.add(rim);
+
+  const ROXO = 0x8b5cf6, FORTE = 0x6d28d9, LILAS = 0xc4b5fd, BRANCO = 0xf1eff7, CINZA = 0x8a8a96, GRAFITE = 0x3f3f49, CHAO = 0x2b2b33, PRETO = 0x131317;
+  const lin = c => new T.Color(c).convertSRGBToLinear();
+  const add = (p, g, c, x = 0, y = 0, z = 0, o = {}) => { const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: lin(c), flatShading: true, roughness: .75, ...o })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = !o.transparent; p.add(m); return m; };
+  const box = (w, h, d) => new T.BoxGeometry(w, h, d), cyl = (a, b, h, n = 12) => new T.CylinderGeometry(a, b, h, n), cone = (r, h, n = 7) => new T.ConeGeometry(r, h, n), ball = (r, d = 1) => new T.IcosahedronGeometry(r, d);
+  const glow = (c, i = 1) => ({ emissive: lin(c), emissiveIntensity: i }), group = (p, x = 0, y = 0, z = 0) => { const g = new T.Group(); g.position.set(x, y, z); p.add(g); return g; };
+
+  const tree = (p, x, z, s = 1, y = 0) => { const g = group(p, x, y, z); g.scale.setScalar(s); add(g, cyl(.06, .08, .3, 6), GRAFITE, 0, .15); add(g, cone(.36, .65), FORTE, 0, .55); add(g, cone(.26, .5), ROXO, 0, .88); return g; };
+  function car(p, x, z, color, bags, ghost) {
+    const g = group(p, x, .06, z), o = ghost ? { transparent: true, opacity: .3 } : {}, wheels = [];
+    add(g, box(1.5, .34, .72), color, 0, .34, 0, o); add(g, box(.86, .32, .64), color, -.1, .66, 0, o); add(g, box(.88, .22, .56), PRETO, -.1, .66, 0, o);
+    add(g, box(.66, .2, .66), PRETO, -.1, .66, 0, o); add(g, box(.05, .1, .56), BRANCO, .76, .38, 0, { ...glow(0xffffff, .8), ...o }); add(g, box(.04, .08, .56), LILAS, -.76, .4, 0, { ...glow(ROXO, .8), ...o });
+    for (const [a, b] of [[-.46, .36], [.46, .36], [-.46, -.36], [.46, -.36]]) { const w = add(g, cyl(.17, .17, .12, 10), PRETO, a, .17, b, o); w.rotation.x = Math.PI / 2; add(w, box(.2, .13, .05), CINZA, 0, 0, 0, o); wheels.push(w); }
+    if (bags) { add(g, box(.42, .2, .5), CINZA, -.3, .93, 0); add(g, box(.32, .27, .44), LILAS, .1, .96, 0); add(g, box(.34, .13, .3), FORTE, -.28, 1.09, 0); }
+    return t => { for (const w of wheels) w.rotation.y = t / 130; g.position.y = .06 + Math.sin(t / 110 + x) * .012; };
+  }
+  function road(p, W) { // a paisagem anda e some nas bordas
+    add(p, box(W, .3, 3.4), CHAO, 0, -.15); add(p, box(W, .04, 1.5), PRETO, 0, .02, .35);
+    const things = [], n = 5, step = W / n;
+    for (let i = 0; i < n; i++) { things.push([add(p, box(.5, .02, .07), LILAS, 0, .05, .35), i * step, 0]); things.push([tree(p, 0, -1, .8 + i % 3 * .18), i * step + .4, 1]); if (i % 2) things.push([tree(p, 0, 1.45, .34), i * step, 1]); }
+    return t => { for (const [m, x, fade] of things) { const k = (((x - t / 900) % W) + W) % W; m.position.x = k - W / 2; const e = Math.min(1, Math.min(k, W - k) / .5); fade ? m.scale.setScalar(Math.max(.001, e * (m.userData.s ??= m.scale.x || 1))) : m.scale.set(Math.max(.001, e), 1, 1); } };
+  }
+  const coin = (p, x, y, z, i) => { const c = add(p, cyl(.3, .3, .09, 14), [LILAS, ROXO, BRANCO][i % 3], x, y, z, { metalness: .15, roughness: .4 }); return c; };
+
+  // cada cena devolve [largura, altura, centro em y, animação, giro inicial]
+  const S = {
+    entrar(g) {
+      const go = road(g, 6), c = car(g, 0, .35, ROXO, true);
+      for (const [x, h, r] of [[-2, 1.7, 1], [-.7, 2.4, 1.25], [.9, 1.9, 1.1], [2.1, 1.4, .85]]) { add(g, cone(r, h, 5), GRAFITE, x, h / 2, -1.9); add(g, cone(r * .32, h * .32, 5), BRANCO, x, h * .845, -1.9); }
+      add(g, ball(.55, 2), LILAS, 1.75, 2.9, -2.6, glow(ROXO, .7));
+      return [6.6, 4.1, 1.35, t => { go(t); c(t); }, -.3];
+    },
+    inicio(g) {
+      const e = group(g), geo = new T.IcosahedronGeometry(1.5, 4), p = geo.attributes.position, col = [], v = new T.Vector3();
+      for (let i = 0; i < p.count; i += 3) { v.set(0, 0, 0); for (let k = 0; k < 3; k++) v.add(new T.Vector3().fromBufferAttribute(p, i + k)); v.normalize(); const land = Math.sin(v.x * 3.1 + 1) + Math.sin(v.y * 3.7 + v.z * 2) + Math.sin(v.z * 4.1 - v.x * 2.2) > .1, c = lin(land ? ROXO : CHAO); for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b); }
+      geo.setAttribute('color', new T.Float32BufferAttribute(col, 3)); add(e, geo, 0xffffff, 0, 0, 0, { vertexColors: true });
+      for (const [a, b] of [[.3, .5], [1.5, .1], [2.7, .7], [3.9, -.2], [5.1, .4], [.9, -.5]]) { const h = group(e); h.position.setFromSphericalCoords(1.5, Math.PI / 2 - b, a); h.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), h.position.clone().normalize()); add(h, cone(.1, .34, 8), BRANCO, 0, .17).rotation.x = Math.PI; add(h, ball(.14, 1), BRANCO, 0, .4); }
+      const o = group(g); o.rotation.set(.45, 0, .25); const a = group(o, 2.05); add(a, cyl(.09, .07, .62, 8), BRANCO).rotation.x = Math.PI / 2; add(a, cone(.09, .2, 8), LILAS, 0, 0, -.4).rotation.x = -Math.PI / 2; add(a, box(.95, .03, .2), LILAS, 0, .02, -.02); add(a, box(.36, .03, .12), LILAS, 0, .02, .27); add(a, box(.03, .2, .13), ROXO, 0, .12, .27);
+      return [4.7, 3.7, 0, t => { e.rotation.y = t / 6000; o.rotation.y = t / 1900; }, 0];
+    },
+    resumo(g) {
+      add(g, cyl(2.7, 2.9, .3, 12), CHAO, 0, -.15);
+      const tent = group(g, -.75, 0, -.35), s = new T.Shape([[-.95, 0], [0, 1.45], [.95, 0]].map(a => new T.Vector2(...a))); tent.rotation.y = .45; add(tent, new T.ExtrudeGeometry(s, { depth: 1.6, bevelEnabled: false }), ROXO, 0, 0, -.8);
+      const d = new T.Shape([[-.36, 0], [0, .95], [.36, 0]].map(a => new T.Vector2(...a))); add(tent, new T.ExtrudeGeometry(d, { depth: .02, bevelEnabled: false }), LILAS, 0, 0, .8, glow(LILAS, .75));
+      const f = group(g, .85, 0, .75); for (let i = 0; i < 3; i++) { const l = add(f, cyl(.06, .06, .62, 6), GRAFITE, 0, .07); l.rotation.set(Math.PI / 2, 0, i * Math.PI / 3); }
+      const flames = [[.19, .62, FORTE, 0], [.13, .46, ROXO, .03], [.08, .3, BRANCO, .06]].map(([r, h, c, z]) => add(f, cone(r, h, 6), c, 0, h / 2 + .06, z, glow(c, 1))), light = new T.PointLight(0xa78bfa, 2, 4); light.position.set(0, .7, .1); f.add(light);
+      for (const a of [.2, 1.5, 3.4]) { const st = add(f, cyl(.17, .17, .22, 8), CINZA, Math.cos(a) * .85, .11, Math.sin(a) * .8); st.rotation.y = a; }
+      tree(g, -2.05, -.9, 1.25); tree(g, -1.35, -1.75, 1.5); tree(g, 1.95, -.85, 1.3); tree(g, 2.2, .35, .85); tree(g, -2.2, .6, .8);
+      for (const x of [.1, 1.75]) add(g, cyl(.03, .03, 1.75, 6), CINZA, x, .87, -1.25); const bulbs = []; for (let i = 0; i < 7; i++) { const k = i / 6; bulbs.push(add(g, ball(.065, 1), BRANCO, .1 + k * 1.65, 1.7 - Math.sin(k * Math.PI) * .3, -1.25, glow(LILAS, 1))); }
+      return [6.2, 3.3, .55, t => { flames.forEach((m, i) => { m.scale.set(1, 1 + Math.sin(t / 95 + i * 2) * .16, 1); m.rotation.y = t / 500 + i; }); light.intensity = 2 + Math.sin(t / 80) * .35; bulbs.forEach((b, i) => b.material.emissiveIntensity = .75 + Math.sin(t / 420 + i) * .35); }, -.15];
+    },
+    galera(g, { cars }) { // um carro na cena para cada carro do rolê, até três
+      const n = Math.min(3, cars), go = road(g, 7.2), list = n ? [...Array(n)].map((_, i) => car(g, (n - 1) * 1.05 - i * 2.1, .35, [ROXO, BRANCO, CINZA][i], i === 0)) : [car(g, 0, .35, CINZA, false, true)];
+      return [7.4, 1.9, .5, t => { go(t); list.forEach(f => f(t)); }, -.22];
+    },
+    listas(g) {
+      add(g, cyl(2.6, 2.7, .16, 12), CHAO, 0, -.08);
+      const c = group(g, -.7, 0, 0); c.rotation.y = .25; add(c, box(1.7, .85, 1), ROXO, 0, .43); add(c, box(1.5, .06, .8), PRETO, 0, .85); const lid = group(c, 0, .88, -.5); lid.rotation.x = -1.15; add(lid, box(1.78, .13, 1.06), BRANCO, 0, .06, .53); add(c, box(.5, .12, .04), BRANCO, 0, .55, .52);
+      const up = [[-.5, .1, LILAS], [-.16, -.12, CINZA], [.18, .12, BRANCO], [.52, -.05, LILAS]].map(([x, z, k]) => { const b = group(c, x, .95, z); add(b, cyl(.12, .12, .4, 10), k); add(b, cyl(.05, .11, .16, 10), k, 0, .28); add(b, cyl(.055, .055, .05, 8), PRETO, 0, .38); return b; });
+      const s = group(g, 1.05, 0, -.45); s.rotation.y = -.3; add(s, box(.72, 1.15, .55), GRAFITE, 0, .58); const cones = [[.36, .17], [.8, .25]].reverse().map(([y, r]) => { const m = add(s, cyl(r, r, .06, 16), LILAS, 0, y === .8 ? .4 : .88, .29, glow(ROXO, .4)); m.rotation.x = Math.PI / 2; return m; });
+      const m = group(g, 1.35, 0, .85); m.rotation.y = -.35; add(m, box(.72, .62, .42), FORTE, 0, .33); add(m, box(.5, .3, .1), ROXO, 0, .26, .25); add(m, new T.TorusGeometry(.14, .035, 6, 12), CINZA, 0, .68);
+      return [5.6, 3, .55, t => { up.forEach((b, i) => b.position.y = .95 + Math.sin(t / 600 + i * 1.4) * .05); cones.forEach(k => k.scale.setScalar(1 + Math.max(0, Math.sin(t / 190)) * .07)); }, -.1];
+    },
+    vaquinha(g) { // o pote enche conforme a vaquinha
+      const N = 63, coins = []; let pos = 0;
+      for (let i = 0; i < N; i++) { const l = Math.floor(i / 7), k = i % 7, a = k * Math.PI / 3 + l * .5; const c = coin(g, k ? Math.cos(a) * .64 : 0, 0, k ? Math.sin(a) * .64 : 0, i * 5 + l); c.userData.y = .1 + l * .185; c.rotation.set(Math.sin(i * 7) * .12, 0, Math.cos(i * 5) * .12); coins.push(c); }
+      add(g, cyl(1.7, 1.8, .16, 12), CHAO, 0, -.09); const glass = { transparent: true, opacity: .16, depthWrite: false, side: T.DoubleSide, flatShading: false, roughness: .1 };
+      add(g, new T.CylinderGeometry(1.06, 1.06, 1.95, 28, 1, true), LILAS, 0, .98, 0, glass); for (const [y, r] of [[1.98, 1.06], [.03, 1.06]]) add(g, new T.TorusGeometry(r, .045, 8, 32), LILAS, 0, y, 0, { transparent: true, opacity: .75 }).rotation.x = Math.PI / 2;
+      for (const [x, z, n] of [[-1.4, .55, 0], [1.42, .4, 1]]) coin(g, x, .05, z, n);
+      return [4.4, 3.1, .8, (t, s) => { pos = calm ? s.progress : pos + (s.progress - pos) * .03; coins.forEach((c, i) => { const f = pos * N - i, in_ = Math.min(1, Math.max(0, f)); c.visible = f > .02 || s.progress === 1 && pos > .99; c.position.y = c.userData.y + (1 - in_) * 1.7; }); }, .2];
+    },
+    contas(g) {
+      add(g, cyl(2.4, 2.5, .16, 12), CHAO, 0, -.08);
+      const r = group(g, -.45, 0, 0), bend = y => Math.sin(y * 1.5) * .2; r.rotation.y = .22; const paper = new T.PlaneGeometry(1.35, 2.2, 1, 14); for (let i = 0, p = paper.attributes.position; i < p.count; i++) { const y = p.getY(i) + 1.1; p.setXYZ(i, p.getX(i), y, bend(y)); } paper.computeVertexNormals(); add(r, paper, BRANCO, 0, 0, 0, { side: T.DoubleSide, flatShading: false });
+      const line = (x, y, w, c, h = .07) => { const m = add(r, box(w, h, .02), c, x, y, bend(y) + .02); m.rotation.x = -Math.atan(Math.cos(y * 1.5) * .3); }; line(0, 1.98, .62, PRETO, .11); [1.7, 1.48, 1.26, 1.04].forEach((y, i) => { line(-.24, y, .5 + i % 2 * .14, CINZA); line(.42, y, .24, GRAFITE); }); line(-.3, .66, .42, PRETO, .13); line(.34, .66, .42, FORTE, .17);
+      const piles = [[.85, .45, 7], [1.55, .1, 4], [1.2, 1, 2]].map(([x, z, n], j) => [...Array(n)].map((_, i) => coin(g, x, .05 + i * .1, z, i + j)));
+      return [5, 3.1, .8, t => { r.rotation.z = Math.sin(t / 1300) * .025; piles.forEach((p, j) => p[p.length - 1].position.y = .05 + (p.length - 1) * .1 + Math.max(0, Math.sin(t / 700 + j * 2)) * .16); }, -.1];
+    }
+  };
+  S.carregando = S.entrar;
+
+  let now = null, key = '', born = 0, spin = 0, drag = null, queued = false;
+  const free = o => o.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); });
+  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
+  function frame(t) {
+    queued = false; const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || document.hidden) return;
+    const s = getScene(), k = (s.view === 'carregando' ? 'entrar' : s.view) + (s.view === 'galera' ? Math.min(3, s.cars) : '');
+    if (k !== key) { if (now) { world.remove(now.g); free(now.g); } const g = new T.Group(), [W, H, cy, move, turn] = S[s.view](g, s); world.add(g); now = { g, W, H, cy, move, turn }; key = k; born = t; spin = 0; }
+    const tan = Math.tan(cam.fov * Math.PI / 360), a = w / h, d = Math.max(now.H / 2 / tan, now.W / 2 / tan / a) + 1.6;
+    R.setSize(w, h, false); cam.aspect = a; cam.position.set(0, now.cy + d * .3, d * .954); cam.lookAt(0, now.cy, 0); cam.updateProjectionMatrix();
+    now.move(calm ? 0 : t, s); world.scale.setScalar(calm ? 1 : 1 - .18 * (1 - Math.min(1, (t - born) / 350)) ** 3);
+    if (drag === null && !calm) spin *= .96; world.rotation.y = now.turn + spin + (calm ? 0 : Math.sin(t / 3800) * .1);
+    R.render(sc, cam); if (!calm) ask();
+  }
+  cv.addEventListener('pointerdown', e => { drag = e.clientX; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (drag !== null) { spin += (e.clientX - drag) * .01; drag = e.clientX; ask(); } });
+  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => drag = null);
+  document.addEventListener('visibilitychange', ask); addEventListener('resize', ask); setScene(ask);
+}
