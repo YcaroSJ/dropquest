@@ -2,7 +2,7 @@ import { brl, cents, split, balances, settle, pixKey, pixCode, plain, dist, rumo
 import { link } from './ler.js';
 
 // chave publicável: pode ficar no app, quem protege os dados são as regras do banco
-const sb = supabase.createClient('https://iokttbkjhtcegcpwmzif.supabase.co', 'sb_publishable_A0hxSWTYxswX1bZ68n99Eg_AhJOna_X');
+const API = 'https://iokttbkjhtcegcpwmzif.supabase.co', CHAVE = 'sb_publishable_A0hxSWTYxswX1bZ68n99Eg_AhJOna_X', sb = supabase.createClient(API, CHAVE);
 const SITE = 'https://ycarosj.github.io/dropquest/';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
 const COL = ['#a78bfa', '#e4e4e7', '#c4b5fd', '#a1a1aa', '#ddd6fe', '#9575f5', '#c9c9d1'];
@@ -78,6 +78,25 @@ const near = () => { const eu = pos || (myLoc()?.lat != null ? myLoc() : null); 
 const mapa = l => `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}`, ago = t => { const m = Math.floor((Date.now() - new Date(t)) / 6e4); return m < 1 ? 'agora' : `há ${m < 60 ? m + ' min' : Math.floor(m / 60) + ' h'}`; };
 const sos = () => q.locs.filter(l => l.lost && l.user_id !== me && vale(l)).map(l => `<button class="alert wide" data-act="go" data-v="radar">${nm(l.user_id)} se perdeu${l.meet ? ': ' + esc(l.meet) : ''}. Toque para achar</button>`).join('');
 
+// ---------- avisos no celular (Web Push) ----------
+const podeAvisar = !native && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+let avisando = false, instalar = null, alvo = null;
+const sub = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
+const gravaSub = s => { const j = s.toJSON(); return ok(sb.rpc('ligar_avisos', { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth })); };
+async function ligaAvisos() {
+  if (await Notification.requestPermission() !== 'granted') throw new Error('Os avisos estão bloqueados. Libere as notificações nos ajustes do celular');
+  const { publica } = await (await fetch(API + '/functions/v1/avisar', { headers: { apikey: CHAVE } })).json(), k = atob(publica.replace(/-/g, '+').replace(/_/g, '/'));
+  const s = await sub() || await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(k, c => c.charCodeAt()) });
+  await gravaSub(s); avisando = true;
+}
+async function desligaAvisos() { const s = podeAvisar && await sub(); if (s) { await ok(sb.rpc('desligar_avisos', { e: s.endpoint })); await s.unsubscribe(); } avisando = false; }
+if (podeAvisar) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => abre(e.data));
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; });
+function abre(d) { if (/^[0-9a-f-]{36}$/.test(d?.role) && [...TABS.map(t => t[0]), 'radar'].includes(d.tela)) { if (me && view !== 'carregando') { document.querySelectorAll('dialog[open]').forEach(x => x.close()); q = null; go(d.tela, d.role); } else alvo = d; } }
+
 // ---------- agenda de eventos ----------
 let agenda = null, filtro = 'tudo';
 const hoje = () => new Date().toLocaleDateString('sv');
@@ -106,12 +125,16 @@ const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const av = i => `<span class="av" style="background:${COL[Math.max(0, q.people.findIndex(p => p.user_id === i)) % COL.length]}" title="${esc(raw(i))}">${esc([...raw(i)][0].toUpperCase())}</span>`;
 const btn = (a, t, c = 'lite', v = '') => `<button class="${c}" data-act="${a}" data-v="${v}">${t}</button>`;
 const head = sub => `<button class="back" data-act="go" data-v="inicio">${ic('back')}Rolês</button><h1>${esc(q.name)}</h1><p>${sub}</p>`;
-const install = () => installed ? '' : `<h2>Deixe na tela do celular</h2>${ios ? '<ol><li>Abra esta página no Safari</li><li>Toque em Compartilhar, o quadrado com a seta para cima</li><li>Escolha Adicionar à Tela de Início</li></ol>' : `<p>No Android, baixe o app e toque para instalar. O celular vai pedir para permitir.</p><a class="cta lite" href="dropquest.apk">Baixar para Android</a>`}`;
+const install = () => installed ? '' : `<h2>Baixe o app</h2>${(ios ? ['iphone', 'android'] : ['android', 'iphone']).map((k, i) => btn(k, k === 'iphone' ? 'Instalar no iPhone' : 'Instalar no Android', i ? 'cta lite' : 'cta')).join('')}`;
+const avisos = () => native ? `<h2>Avisos no celular</h2><p>Esta versão ainda não recebe avisos com o app fechado. Para receber, instale pelo Chrome.</p><a class="cta lite" target="_blank" rel="noopener" href="${SITE}">Abrir no Chrome</a>`
+  : !podeAvisar ? (ios && !installed ? '<h2>Avisos no celular</h2><p>No iPhone, instale o app primeiro. Depois abra pelo ícone para ativar.</p>' : '')
+  : avisando ? `<h2>Avisos no celular</h2><div class="row"><div><b>Avisos ligados</b><small>Alguém perdido, Pix, gastos e mudanças no rolê</small></div>${btn('avisosOff', 'Desligar')}</div>`
+  : `<h2>Avisos no celular</h2><p>Saiba na hora quando alguém se perder, pagar ou mudar o rolê.</p>${btn('avisosOn', 'Ativar avisos', 'cta')}`;
 const LOG = { 'expenses insert': l => `${nm(l.actor)} registrou ${esc(l.label)}, ${brl(l.v)}`, 'expenses delete': l => `${nm(l.actor)} removeu ${esc(l.label)}, ${brl(l.v)}`, 'payments insert': l => l.actor === q.boss ? `${nm(l.actor)} separou a própria parte, ${brl(l.v)}` : `${nm(l.actor)} avisou que pagou ${brl(l.v)}`, 'payments update': l => `${nm(l.actor)} confirmou ${brl(l.v)} de ${nm(l.target)}`, 'payments delete': l => `${nm(l.actor)} desfez o pagamento de ${nm(l.target)}, ${brl(l.v)}` };
 
 const V = {
   carregando: () => ['<h1 style="font-size:50px">DropQuest</h1>', '<p style="padding:30px 0">Abrindo seus rolês...</p>'],
-  entrar: () => [`<h1 style="font-size:50px">DropQuest</h1><p>O próximo rolê, sem planilha e sem calote.</p>`,
+  entrar: () => [`<h1 style="font-size:50px">DropQuest</h1><p>A missão é tirar o rolê do grupo do zap.</p>`,
     `<h2>${localStorage.convite ? 'Te chamaram para um rolê' : signup ? 'Crie sua conta' : 'Entre na sua conta'}</h2><form id="fAuth">
     ${signup ? '<label>Como a galera te chama<input id="aName" required maxlength="30" autocomplete="nickname"></label>' : ''}
     <label>E-mail<input id="aMail" type="email" required autocomplete="email"></label>
@@ -119,7 +142,7 @@ const V = {
     <p class="err" role="alert"></p><button class="cta">${signup ? 'Criar conta' : 'Entrar'}</button></form>${btn('mode', signup ? 'Já tenho conta' : 'Criar uma conta', 'cta lite')}${install()}`],
   inicio: () => [`<h1>Bora pra onde?</h1><p>${list.length ? pl(list.length, 'rolê marcado', 'rolês marcados') : 'Nenhum rolê ainda'}</p>`,
     list.map(r => { const n = r.members.reduce((a, m) => a + (m.r === 'sim' ? 1 + m.x : 0), 0); return `<button class="quest" data-act="open" data-v="${r.id}"><span class="big">${esc(r.name)}</span>${day(r)}<small class="note">${left(r)}, ${pl(n, 'pessoa confirmada', 'pessoas confirmadas')}</small>${r.lost ? '<b class="err">Tem gente perdida. Toque para achar</b>' : ''}</button>`; }).join('') +
-    btn('newQuest', 'Criar rolê', 'cta') + btn('go', 'Ver eventos em Goiânia', 'cta lite', 'eventos') + btn('openJoin', 'Tenho um convite', 'cta lite') + install() + `<p style="margin-top:26px">${btn('logout', 'Sair da conta')}</p>`],
+    btn('newQuest', 'Criar rolê', 'cta') + btn('go', 'Ver eventos em Goiânia', 'cta lite', 'eventos') + btn('openJoin', 'Tenho um convite', 'cta lite') + avisos() + install() + `<p style="margin-top:26px">${btn('logout', 'Sair da conta')}</p>`],
   eventos: () => {
     const [de, ate] = periodo(filtro, hoje()), l = agenda.events.filter(e => e.d <= ate && (e.e || e.d) >= de);
     return [`<button class="back" data-act="go" data-v="inicio">${ic('back')}Rolês</button><h1>Eventos</h1><p>${pl(l.length, 'evento', 'eventos')} em Goiânia e região</p>`, `<div class="seg" role="group" aria-label="Período">${[['tudo', 'Tudo'], ['hoje', 'Hoje'], ['fds', 'Fim de semana'], ['mes', '30 dias']].map(([k, t]) => `<button data-act="filtro" data-v="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>
@@ -218,7 +241,8 @@ async function enter(user) {
   history.replaceState({ v: 'inicio' }, '');
   const c = localStorage.convite; let id;
   if (c) try { id = await join(c); delete localStorage.convite; } catch (e) { toast(explain(e)); if (/inválido/i.test(e.message)) delete localStorage.convite; }
-  await show('inicio'); if (id) await go('resumo', id);
+  if (podeAvisar && Notification.permission === 'granted') sub().then(async s => { if (s) { await gravaSub(s); avisando = true; if (view === 'inicio') render(); } }).catch(() => {});
+  await show('inicio'); if (id) await go('resumo', id); else if (alvo) { const d = alvo; alvo = null; abre(d); }
 }
 async function auth(e) {
   e.preventDefault();
@@ -251,7 +275,7 @@ const mineIn = (t, col = 'user_id') => sb.from(t).delete().eq('quest_id', q.id).
 const A = {
   go: v => go(v), open: id => go('resumo', id), close: (v, e) => e.closest('dialog').close(),
   mode: () => { signup = !signup; render(); },
-  logout: async () => { unfollow(); await ok(sb.from('locations').delete().eq('user_id', me)).catch(() => {}); await sb.auth.signOut(); location.reload(); },
+  logout: async () => { unfollow(); await desligaAvisos().catch(() => {}); await ok(sb.from('locations').delete().eq('user_id', me)).catch(() => {}); await sb.auth.signOut(); location.reload(); },
   newQuest: () => openQuest(false), editQuest: () => openQuest(true),
   filtro: v => { filtro = v; render(); }, openLink: () => { $('fLink').reset(); clearErr('fLink'); $('dLink').showModal(); },
   fromEvent: u => fill(agenda.events.find(e => e.u === u)),
@@ -259,6 +283,10 @@ const A = {
   unshare: () => { unfollow(); save(() => ok(sb.from('locations').delete().eq('quest_id', q.id).eq('user_id', me))); },
   openLost: () => { compass(); $('fLost').reset(); clearErr('fLost'); $('dLost').showModal(); },
   found: () => save(() => ok(sb.from('locations').update({ lost: false, meet: '' }).eq('quest_id', q.id).eq('user_id', me))),
+  iphone: () => $('dIphone').showModal(), copySite: (v, e) => A.copy(SITE, e),
+  android: async () => { if (!instalar) return $('dAndroid').showModal(); const p = instalar; instalar = null; p.prompt(); },
+  avisosOn: async (v, e) => { e.disabled = true; try { await ligaAvisos(); toast('Avisos ligados neste celular'); } catch (x) { toast(explain(x)); } render(); },
+  avisosOff: async () => { try { await desligaAvisos(); } catch (x) { toast(explain(x)); } render(); },
   openJoin: () => { $('fJoin').reset(); clearErr('fJoin'); $('dJoin').showModal(); },
   invite: () => { const url = SITE + '?convite=' + q.invite; $('nLink').value = url; $('nZap').href = 'https://wa.me/?text=' + encodeURIComponent(`Bora pro rolê "${q.name}"? Entra aqui: ${url}`); $('dInvite').showModal(); },
   copyLink: (v, e) => A.copy($('nLink').value, e),
@@ -327,7 +355,8 @@ async function shrink(file) { // foto de celular vira JPEG de até 1600 px
 }
 
 window.setScene = f => { redraw = f; f(); }; window.getScene = () => ({ view, cars: q?.cars.length || 0, friends: view === 'radar' ? near().filter(l => l.b !== null) : [], heading: heading || 0, progress: q?.goal ? Math.min(1, raised() / q.goal) : 0 });
-const convite = new URLSearchParams(location.search).get('convite');
+const busca = new URLSearchParams(location.search), convite = busca.get('convite');
+if (busca.get('role')) { abre({ role: busca.get('role'), tela: busca.get('tela') }); history.replaceState(null, '', location.pathname); }
 if (convite) { localStorage.convite = convite; history.replaceState(null, '', location.pathname); }
 const { data: { session } } = await sb.auth.getSession();
 if (session) await enter(session.user); else render(true);

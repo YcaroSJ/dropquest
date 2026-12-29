@@ -54,7 +54,14 @@ select pg_temp.eu('b');
 insert into locations (quest_id, lat, lng, acc) select q, -16.7, -49.2, 10 from t;
 select pg_temp.nega('update locations set until = now() + interval ''9 days''');
 select pg_temp.nega('insert into locations (quest_id, user_id, lat, lng) select q, ''00000000-0000-0000-0000-00000000000a'', 1, 1 from t');
-update locations set lost = true, meet = 'Bar';
+select pg_temp.nega('select ligar_avisos(''https://mal.example/x'', ''p'', ''a'')'); -- só serviços de aviso conhecidos
+select pg_temp.nega('select ligar_avisos(''https://fcm.googleapis.com.mal.example/x'', ''p'', ''a'')');
+select pg_temp.nega('select * from push_subs'); select pg_temp.nega('select * from segredos'); select pg_temp.nega('select avisa(q, array[auth.uid()], ''x'', ''x'', ''x'') from t');
+select pg_temp.eu('a'); select ligar_avisos('https://fcm.googleapis.com/fcm/send/teste', 'p', 'a'); select pg_temp.eu('b');
+update locations set lost = true, meet = 'Bar'; update locations set lat = -16.71, lost = true; -- andar perdido não repete o aviso
+reset role;
+do $$ begin assert (select count(*) from net.http_request_queue where convert_from(body, 'utf8') like '%Bia se perdeu: Bar%') = 1, 'aviso de perdido errado'; end $$;
+set local role authenticated;
 select pg_temp.eu('a');
 do $$ begin assert (select count(*) from locations where lost) = 1, 'rolê não vê quem se perdeu'; end $$;
 select pg_temp.nega('update locations set lat = 0, lng = 0'); select pg_temp.nega('delete from locations');

@@ -232,4 +232,67 @@ create policy desligar on locations for delete to authenticated using (user_id =
 alter publication supabase_realtime add table locations;
 create extension if not exists pg_cron;
 select cron.schedule('apagar-localizacoes', '*/10 * * * *', 'delete from public.locations where until < now()');
+
+-- avisos no celular: o banco percebe a novidade e chama a função "avisar"
+create extension if not exists pg_net;
+create table segredos (id boolean primary key default true check (id), gancho uuid not null default gen_random_uuid(), publica text, privada text);
+insert into segredos default values;
+create table push_subs (
+  -- só endereços dos serviços de aviso do Google, Apple, Mozilla e Microsoft
+  endpoint text primary key check (length(endpoint) < 1000 and endpoint ~ '^https://(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.apple\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)+notify\.windows\.com)/'),
+  user_id uuid not null references profiles on delete cascade, p256dh text not null check (length(p256dh) < 200), auth text not null check (length(auth) < 100)
+);
+create index on push_subs (user_id);
+alter table segredos enable row level security; alter table push_subs enable row level security;
+revoke all on segredos, push_subs from anon, authenticated;
+grant select, update on segredos to service_role; grant select, delete on push_subs to service_role;
+
+create function ligar_avisos(e text, p text, a text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'entre na sua conta primeiro'; end if;
+  insert into public.push_subs values (e, auth.uid(), p, a) on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth;
+end $$;
+create function desligar_avisos(e text) returns void language sql security definer set search_path = '' as
+$$ delete from public.push_subs where endpoint = e and user_id = auth.uid() $$;
+
+create function avisa(q uuid, quem uuid[], corpo text, tela text, tag text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if quem is null or not exists (select 1 from public.push_subs where user_id = any(quem)) then return; end if;
+  perform net.http_post(url := 'https://iokttbkjhtcegcpwmzif.supabase.co/functions/v1/avisar',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', 'sb_publishable_A0hxSWTYxswX1bZ68n99Eg_AhJOna_X', 'x-gancho', (select gancho from public.segredos)),
+    body := jsonb_build_object('para', to_jsonb(quem), 'titulo', (select name from public.quests where id = q), 'corpo', corpo, 'role', q, 'tela', tela, 'tag', tag));
+exception when others then raise warning 'aviso falhou: %', sqlerrm; -- aviso nunca impede de salvar
+end $$;
+create function on_aviso() returns trigger language plpgsql security definer set search_path = '' as $$
+declare eu uuid := auth.uid(); n text; chefe uuid; todos uuid[]; rid uuid := case when tg_table_name = 'quests' then (to_jsonb(new) ->> 'id')::uuid else (to_jsonb(new) ->> 'quest_id')::uuid end;
+begin
+  select name into n from public.profiles where id = eu;
+  select boss into chefe from public.quests where id = rid;
+  select array_agg(user_id) into todos from public.members where quest_id = rid and user_id is distinct from eu and members.r <> 'nao';
+  if tg_table_name = 'locations' then
+    if new.lost and (tg_op = 'INSERT' or not (to_jsonb(old) ->> 'lost')::boolean) then
+      perform public.avisa(rid, todos, n || ' se perdeu' || case when new.meet <> '' then ': ' || new.meet else '' end || '. Toque para achar', 'radar', 'perdido-' || eu); end if;
+  elsif tg_table_name = 'expenses' then
+    perform public.avisa(rid, todos, n || ' registrou ' || new.n || ', R$ ' || replace(to_char(new.v / 100.0, 'FM999999990.00'), '.', ','), 'contas', null);
+  elsif tg_table_name = 'payments' then
+    if tg_op = 'INSERT' then if eu <> chefe then perform public.avisa(rid, array[chefe], n || ' avisou que fez o Pix. Confira e confirme', 'vaquinha', null); end if;
+    elsif new.s = 'ok' and new.user_id <> eu then perform public.avisa(rid, array[new.user_id], 'Seu Pix foi confirmado', 'vaquinha', null); end if;
+  elsif tg_table_name = 'members' then
+    if new.user_id <> chefe then perform public.avisa(rid, array[chefe], n || ' entrou no rolê', 'galera', null); end if;
+  elsif tg_table_name = 'quests' then
+    perform public.avisa(rid, todos, 'Mudou: ' || to_char(new.date, 'DD/MM') || ' às ' || to_char(new.time, 'HH24:MI') || ', ' || new.place, 'resumo', 'mudou-' || rid);
+  end if;
+  return null;
+end $$;
+create trigger on_aviso after insert or update of lost on locations for each row execute function on_aviso();
+create trigger on_aviso after insert on expenses for each row execute function on_aviso();
+create trigger on_aviso after insert or update on payments for each row execute function on_aviso();
+create trigger on_aviso after insert on members for each row execute function on_aviso();
+create trigger on_aviso after update on quests for each row when ((old.date, old.time, old.place) is distinct from (new.date, new.time, new.place)) execute function on_aviso();
+create function lembrar() returns void language sql security definer set search_path = '' as $$
+  select public.avisa(q.id, (select array_agg(user_id) from public.members m where m.quest_id = q.id and m.r <> 'nao'), 'É amanhã às ' || to_char(q.time, 'HH24:MI') || '. Confira o que falta', 'resumo', 'amanha-' || q.id)
+  from public.quests q where q.date = (now() at time zone 'America/Sao_Paulo')::date + 1 $$;
+revoke execute on function ligar_avisos, desligar_avisos, avisa, on_aviso, lembrar from public, anon, authenticated;
+grant execute on function ligar_avisos, desligar_avisos to authenticated;
+select cron.schedule('lembrar-vespera', '0 13 * * *', 'select public.lembrar()'); -- 10h em Goiânia
 commit;
