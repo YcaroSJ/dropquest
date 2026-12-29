@@ -1,11 +1,12 @@
-import { brl, cents, split, balances, settle, pixKey, pixCode, plain } from './logica.js';
+import { brl, cents, split, balances, settle, pixKey, pixCode, plain, dist, rumo, ponto, metros, periodo } from './logica.js';
+import { link } from './ler.js';
 
 // chave publicável: pode ficar no app, quem protege os dados são as regras do banco
 const sb = supabase.createClient('https://iokttbkjhtcegcpwmzif.supabase.co', 'sb_publishable_A0hxSWTYxswX1bZ68n99Eg_AhJOna_X');
 const SITE = 'https://ycarosj.github.io/dropquest/';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
 const COL = ['#a78bfa', '#e4e4e7', '#c4b5fd', '#a1a1aa', '#ddd6fe', '#9575f5', '#c9c9d1'];
-const ICON = { map: 'M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', car: 'M3 16v-4l2-5h14l2 5v4zM3 12h18M7 16v3M17 16v3', bag: 'M5 9h14l1 12H4zM8 9V7a4 4 0 0 1 8 0v2', drop: 'M7 3h10v3H7zM8 6c0 2-3 3-3 6v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6c0-3-3-4-3-6M5 14h14', bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', check: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7' };
+const ICON = { map: 'M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', car: 'M3 16v-4l2-5h14l2 5v4zM3 12h18M7 16v3M17 16v3', bag: 'M5 9h14l1 12H4zM8 9V7a4 4 0 0 1 8 0v2', drop: 'M7 3h10v3H7zM8 6c0 2-3 3-3 6v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6c0-3-3-4-3-6M5 14h14', bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', check: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7', seta: 'M12 3l7 17-7-4-7 4z', pin: 'M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12zM12 9v.01' };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 const TABS = [['resumo', 'Rolê', 'map'], ['galera', 'Galera', 'car'], ['listas', 'Listas', 'bag'], ['vaquinha', 'Vaquinha', 'drop'], ['contas', 'Contas', 'bill']];
 const native = !!window.Capacitor?.isNativePlatform?.(), ios = /iPhone|iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent);
@@ -19,23 +20,70 @@ const ERR = [['invalid login', 'E-mail ou senha errados'], ['already registered'
 const explain = e => { const m = e.message || String(e); return ERR.find(([k]) => m.toLowerCase().includes(k))?.[1] || m[0].toUpperCase() + m.slice(1); };
 const ok = async p => { const { data, error } = await p; if (error) throw error; return data; };
 
-async function loadList() { list = await ok(sb.from('quests').select('*, members(user_id, r, x)').order('date')); }
+async function loadList() {
+  const [l, sos] = await Promise.all([ok(sb.from('quests').select('*, members(user_id, r, x)').order('date')), ok(sb.from('locations').select('*').eq('lost', true))]);
+  list = l.map(r => ({ ...r, lost: sos.filter(s => s.quest_id === r.id && s.user_id !== me && vale(s)).length }));
+}
+const vale = l => new Date(l.until) > new Date();
+async function loadLocs(id = q.id) { return (await ok(sb.from('locations').select('*').eq('quest_id', id))).filter(vale); }
 async function loadQuest(id) {
   const by = (t, s = '*') => ok(sb.from(t).select(s).eq('quest_id', id));
-  const [quest, people, cars, riders, items, pay, exp, log] = await Promise.all([ok(sb.from('quests').select('*').eq('id', id).single()),
+  const [quest, people, cars, riders, items, pay, exp, log, locs] = await Promise.all([ok(sb.from('quests').select('*').eq('id', id).single()),
     ok(sb.from('members').select('*, profiles(name)').eq('quest_id', id).order('joined_at')), by('cars'), by('riders'),
     ok(sb.from('items').select('*').eq('quest_id', id).order('created_at')), by('payments'), ok(sb.from('expenses').select('*').eq('quest_id', id).order('created_at')),
-    ok(sb.from('log').select('*').eq('quest_id', id).order('id', { ascending: false }).limit(30))]);
+    ok(sb.from('log').select('*').eq('quest_id', id).order('id', { ascending: false }).limit(30)), loadLocs(id)]);
   const photos = exp.filter(e => e.photo).map(e => e.photo), urls = {};
   if (photos.length) for (const u of await ok(sb.storage.from('recibos').createSignedUrls(photos, 3600))) if (u.signedUrl) urls[u.path] = u.signedUrl;
-  q = { ...quest, time: quest.time.slice(0, 5), people, cars, riders, items, pay, exp, log, urls };
+  q = { ...quest, time: quest.time.slice(0, 5), people, cars, riders, items, pay, exp, log, urls, locs };
+  if (myLoc() && !share) follow(id); // reabriu o app com o compartilhamento ainda ligado
 }
 async function refresh() { try { if (q) await loadQuest(q.id); else if (me) await loadList(); render(); } catch (e) { toast(explain(e)); } }
 function listen() {
   if (channel) return;
-  let t; const soon = () => { clearTimeout(t); t = setTimeout(refresh, 300); };
-  channel = sb.channel('tudo').on('postgres_changes', { event: '*', schema: 'public' }, soon).subscribe();
+  let t, tl; const warned = new Set(), soon = () => { clearTimeout(t); t = setTimeout(refresh, 300); };
+  channel = sb.channel('tudo').on('postgres_changes', { event: '*', schema: 'public' }, ev => {
+    if (ev.table !== 'locations') return soon();
+    const n = ev.new; if (n?.lost && n.user_id !== me && !warned.has(n.user_id + n.quest_id)) { warned.add(n.user_id + n.quest_id); navigator.vibrate?.([300, 150, 300]); toast(q?.id === n.quest_id ? `${raw(n.user_id)} se perdeu. Abra Achar a galera` : 'Alguém se perdeu num rolê seu'); }
+    if (n?.user_id && !n.lost) warned.delete(n.user_id + n.quest_id);
+    if (!q) return soon(); clearTimeout(tl); tl = setTimeout(async () => { try { const id = q?.id, l = id && await loadLocs(id); if (l && q?.id === id) { q.locs = l; if (view !== 'vaquinha') render(); } } catch {} }, 400);
+  }).subscribe();
 }
+// ---------- localização: só com o app aberto e só depois de a pessoa ligar ----------
+let share = null, pos = null, heading = null;
+const myLoc = () => q?.locs.find(l => l.user_id === me), geo = o => new Promise((r, x) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(r, x, { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000, ...o }) : x({ code: 2 }));
+const coords = p => ({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) });
+const geoErr = e => e.code === 1 ? 'Permita o acesso à localização nos ajustes do celular' : 'Não consegui achar sua posição. Vá para um lugar mais aberto e tente de novo';
+async function put(id, d) { // liga do zero ou atualiza a que já existe
+  if (q?.id === id && myLoc()) { const r = await ok(sb.from('locations').update(d).eq('quest_id', id).eq('user_id', me).select()); if (r.length) return; }
+  await ok(sb.from('locations').delete().eq('quest_id', id).eq('user_id', me)); await ok(sb.from('locations').insert({ quest_id: id, ...d }));
+}
+function follow(id) {
+  unfollow(); let last = 0;
+  const watch = navigator.geolocation?.watchPosition(p => { pos = coords(p); if (view === 'radar' && Date.now() - last > 2000) { last = Date.now(); render(); } }, () => {}, { enableHighAccuracy: true, maximumAge: 2000 });
+  const timer = setInterval(async () => {
+    if (document.hidden) return;
+    try { pos = coords(await geo()); const r = await ok(sb.from('locations').update(pos).eq('quest_id', id).eq('user_id', me).select()); if (!r.length) unfollow(); } catch {}
+    if (view === 'radar') render();
+  }, 20000);
+  share = { watch, timer };
+}
+function unfollow() { if (share) { navigator.geolocation?.clearWatch(share.watch); clearInterval(share.timer); share = null; pos = null; } }
+function compass() { // no iPhone precisa ser pedida dentro do toque
+  const on = e => { const h = e.webkitCompassHeading ?? (e.absolute && e.alpha !== null ? 360 - e.alpha : null); if (h !== null) { heading = h; $('view').style.setProperty('--h', h); } };
+  if (compass.on) return; compass.on = true;
+  if (window.DeviceOrientationEvent?.requestPermission) DeviceOrientationEvent.requestPermission().then(r => r === 'granted' && addEventListener('deviceorientation', on)).catch(() => {});
+  else addEventListener('deviceorientationabsolute', on);
+}
+const near = () => { const eu = pos || (myLoc()?.lat != null ? myLoc() : null); return q.locs.filter(l => l.user_id !== me && vale(l)).map(l => ({ ...l, d: eu && l.lat != null ? dist(eu, l) : null, b: eu && l.lat != null ? rumo(eu, l) : null })).sort((a, b) => b.lost - a.lost || (a.d ?? 1e9) - (b.d ?? 1e9)); };
+const mapa = l => `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}`, ago = t => { const m = Math.floor((Date.now() - new Date(t)) / 6e4); return m < 1 ? 'agora' : `há ${m < 60 ? m + ' min' : Math.floor(m / 60) + ' h'}`; };
+const sos = () => q.locs.filter(l => l.lost && l.user_id !== me && vale(l)).map(l => `<button class="alert wide" data-act="go" data-v="radar">${nm(l.user_id)} se perdeu${l.meet ? ': ' + esc(l.meet) : ''}. Toque para achar</button>`).join('');
+
+// ---------- agenda de eventos ----------
+let agenda = null, filtro = 'tudo';
+const hoje = () => new Date().toLocaleDateString('sv');
+async function loadAgenda() { const r = await fetch((native ? SITE : '') + 'eventos.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('A agenda não abriu. Tente de novo em alguns minutos'); agenda = await r.json(); }
+const dia = d => new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', ...(d.slice(0, 4) !== hoje().slice(0, 4) && { year: 'numeric' }) });
+
 let busy = false;
 async function save(fn) { // grava, recarrega e mostra; erro vira aviso
   if (busy) return false; busy = true;
@@ -70,8 +118,23 @@ const V = {
     <label>Senha<input id="aPass" type="password" required minlength="6" autocomplete="${signup ? 'new' : 'current'}-password"></label>
     <p class="err" role="alert"></p><button class="cta">${signup ? 'Criar conta' : 'Entrar'}</button></form>${btn('mode', signup ? 'Já tenho conta' : 'Criar uma conta', 'cta lite')}${install()}`],
   inicio: () => [`<h1>Bora pra onde?</h1><p>${list.length ? pl(list.length, 'rolê marcado', 'rolês marcados') : 'Nenhum rolê ainda'}</p>`,
-    list.map(r => { const n = r.members.reduce((a, m) => a + (m.r === 'sim' ? 1 + m.x : 0), 0); return `<button class="quest" data-act="open" data-v="${r.id}"><span class="big">${esc(r.name)}</span>${day(r)}<small class="note">${left(r)}, ${pl(n, 'pessoa confirmada', 'pessoas confirmadas')}</small></button>`; }).join('') +
-    btn('newQuest', 'Criar rolê', 'cta') + btn('openJoin', 'Tenho um convite', 'cta lite') + install() + `<p style="margin-top:26px">${btn('logout', 'Sair da conta')}</p>`],
+    list.map(r => { const n = r.members.reduce((a, m) => a + (m.r === 'sim' ? 1 + m.x : 0), 0); return `<button class="quest" data-act="open" data-v="${r.id}"><span class="big">${esc(r.name)}</span>${day(r)}<small class="note">${left(r)}, ${pl(n, 'pessoa confirmada', 'pessoas confirmadas')}</small>${r.lost ? '<b class="err">Tem gente perdida. Toque para achar</b>' : ''}</button>`; }).join('') +
+    btn('newQuest', 'Criar rolê', 'cta') + btn('go', 'Ver eventos em Goiânia', 'cta lite', 'eventos') + btn('openJoin', 'Tenho um convite', 'cta lite') + install() + `<p style="margin-top:26px">${btn('logout', 'Sair da conta')}</p>`],
+  eventos: () => {
+    const [de, ate] = periodo(filtro, hoje()), l = agenda.events.filter(e => e.d <= ate && (e.e || e.d) >= de);
+    return [`<button class="back" data-act="go" data-v="inicio">${ic('back')}Rolês</button><h1>Eventos</h1><p>${pl(l.length, 'evento', 'eventos')} em Goiânia e região</p>`, `<div class="seg" role="group" aria-label="Período">${[['tudo', 'Tudo'], ['hoje', 'Hoje'], ['fds', 'Fim de semana'], ['mes', '30 dias']].map(([k, t]) => `<button data-act="filtro" data-v="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>
+    ${btn('openLink', 'Já tenho o link de um evento', 'cta lite')}
+    ${l.map(e => { const ok = link(e.u); return `<div class="ev"><span class="big">${esc(e.n)}</span><b>${dia(e.d)}${e.e ? ` até ${dia(e.e)}` : ''}${e.t ? `, ${esc(e.t)}` : ''}</b><small class="note">${esc(e.p)}</small><div class="pair">${btn('fromEvent', 'Criar rolê', 'lite', esc(e.u))}${ok ? `<a class="lite" target="_blank" rel="noopener" href="${esc(ok.url)}">Ver ingresso</a>` : ''}</div></div>`; }).join('') || '<p style="margin-top:24px">Nenhum evento nesse período. Tente outro filtro.</p>'}
+    <p class="note" style="margin-top:18px">Atualizado em ${new Date(agenda.updated).toLocaleDateString('pt-BR')}. Fontes: ${Object.keys(agenda.sources).map(esc).join(', ')}. Confira data e preço no site antes de ir.</p>`];
+  },
+  radar: () => {
+    const l = near(), my = myLoc(), zap = () => 'https://wa.me/?text=' + encodeURIComponent(`Me perdi no rolê "${q.name}".${my.meet ? ' ' + my.meet + '.' : ''}${my.lat != null ? ' Estou aqui: ' + mapa(my) : ''}`);
+    return [`<button class="back" data-act="go" data-v="galera">${ic('back')}Galera</button><h1>Achar a galera</h1><p>${l.length ? pl(l.length, 'pessoa compartilhando', 'pessoas compartilhando') : 'Ninguém compartilhando agora'}</p>`,
+    `${my?.lost ? `<p class="alert">A galera foi avisada que você se perdeu.</p><a class="cta" target="_blank" rel="noopener" href="${esc(zap())}">Mandar também no WhatsApp</a>${btn('found', 'Já me achei', 'cta lite')}` : btn('openLost', 'Tô perdido', 'cta sos')}
+    <h2>Quem dá para achar</h2>${l.map(x => `<div class="row">${x.b === null ? av(x.user_id) : `<span class="seta" style="--b:${Math.round(x.b)}">${ic('seta').replace('class="i"', 'class="i" style="width:40px;height:40px;fill:currentColor"')}</span>`}<div><b>${nm(x.user_id)}</b><small>${x.lost ? 'Se perdeu. ' : ''}${x.meet ? esc(x.meet) + '. ' : ''}${x.lat == null ? 'Sem posição no mapa' : `${x.d === null ? '' : x.d < 20 ? 'Do seu lado, ' : `${metros(x.d)} ${ponto(x.b)}, `}${ago(x.at)}${x.acc > 50 ? `, erro de até ${metros(x.acc)}` : ''}`}</small></div>${x.lat == null ? '' : `<a class="lite" target="_blank" rel="noopener" href="${mapa(x)}">Mapa</a>`}</div>`).join('') || '<p>Peça para a galera abrir esta tela e compartilhar.</p>'}
+    ${l.length && !my ? '<p class="note" style="margin-top:8px">Compartilhe a sua para ver a distância e a direção.</p>' : l.some(x => x.b !== null) ? `<p class="note" style="margin-top:8px">${heading === null ? 'Nas setas, o norte fica para cima.' : 'Deixe o celular deitado e siga a seta.'}</p>` : ''}
+    <h2>Sua localização</h2>${my ? `<div class="row"><div><b>Compartilhando até ${new Date(my.until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b><small>Só atualiza com o app aberto na tela</small></div>${btn('unshare', 'Parar')}</div>` : `<p>Só quem está neste rolê vê. Desliga sozinha em 6 horas e a posição é apagada.</p>${btn('share', 'Compartilhar minha localização', 'cta')}`}`];
+  },
   resumo: () => {
     const p = mine(), miss = heads() - seats(), buy = q.items.filter(i => i.kind === 'buy' && !bought(i)).length, br = q.items.filter(i => i.kind === 'bring' && !i.ok).length, sh = shares()[me], wait = q.pay.filter(x => x.s === 'wait').length, todo = [];
     if (miss > 0) todo.push(['galera', pl(miss, 'lugar faltando nos carros', 'lugares faltando nos carros')]);
@@ -79,9 +142,9 @@ const V = {
     if (wait && isBoss()) todo.push(['vaquinha', pl(wait, 'Pix para você confirmar', 'Pix para você confirmar')]);
     if (buy) todo.push(['listas', pl(buy, 'item para comprar', 'itens para comprar')]);
     if (br) todo.push(['listas', pl(br, 'objeto para separar', 'objetos para separar')]);
-    return [head(left(q)), `<div class="seg" role="group" aria-label="Sua presença">${[['sim', 'Vou'], ['talvez', 'Talvez'], ['nao', 'Não vou']].map(([k, t]) => `<button data-act="rsvp" data-v="${k}" aria-pressed="${p.r === k}">${t}</button>`).join('')}</div>
+    return [head(left(q)), `${sos()}<div class="seg" role="group" aria-label="Sua presença">${[['sim', 'Vou'], ['talvez', 'Talvez'], ['nao', 'Não vou']].map(([k, t]) => `<button data-act="rsvp" data-v="${k}" aria-pressed="${p.r === k}">${t}</button>`).join('')}</div>
     ${p.r === 'sim' ? `<div class="row"><div><b>Leva mais alguém?</b><small>Entra na conta de lugares e da vaquinha</small></div><span class="step"><button data-act="x" data-v="-1" aria-label="Menos um">−</button><b>${p.x}</b><button data-act="x" data-v="1" aria-label="Mais um">+</button></span></div>` : ''}
-    ${btn('invite', 'Chamar a galera', 'cta')}
+    ${btn('invite', 'Chamar a galera', 'cta')}${btn('go', 'Achar a galera', 'cta lite', 'radar')}
     <h2>Quando e onde</h2><p><b>${day(q)}, ${q.time}</b><br>${esc(q.place)}<br><a class="link" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q.place)}">Abrir no mapa</a></p>
     <h2>O que falta</h2>${todo.map(([t, x]) => `<button class="row wide" data-act="go" data-v="${t}"><div><b>${x}</b></div>${ic(TABS.find(a => a[0] === t)[2])}</button>`).join('') || '<p>Nada pendente por enquanto.</p>'}
     ${isBoss() ? btn('editQuest', 'Editar rolê', 'cta lite') : ''}`];
@@ -89,6 +152,7 @@ const V = {
   galera: () => {
     const h = heads(), miss = h - seats(), out = going().filter(i => !q.cars.some(c => on(c).includes(i))), p = mine(), driving = q.cars.some(c => c.driver === me);
     return [head(`${pl(h, 'pessoa', 'pessoas')}, ${pl(q.cars.length, 'carro', 'carros')}`), `<p class="alert ${miss > 0 ? '' : 'ok'}">${miss > 0 ? `${miss === 1 ? 'Falta 1 lugar' : `Faltam ${miss} lugares`} para levar todo mundo` : `Cabe todo mundo: ${seats()} lugares para ${h}`}</p>
+    ${sos()}${btn('go', 'Achar a galera', 'cta', 'radar')}
     <h2>Carros</h2>${q.cars.map(c => { const ids = on(c), used = ids.reduce((a, i) => a + w(i), 0), inside = ids.includes(me);
       return `<div class="carro"><b>${c.driver === me ? 'Seu carro' : 'Carro de ' + nm(c.driver)}</b><div class="seats">${ids.map(i => `<span>${nm(i)}</span>` + '<span>+1</span>'.repeat(w(i) - 1)).join('')}${'<span class="free">livre</span>'.repeat(Math.max(0, c.seats - used))}</div>${used > c.seats ? '<p class="err">Passou da lotação</p>' : ''}${inside ? btn('leaveCar', c.driver === me ? 'Tirar meu carro' : 'Sair deste carro') : p.r === 'sim' && !driving && c.seats - used >= w(me) ? btn('joinCar', 'Vou neste carro', 'lite', c.id) : ''}</div>`; }).join('') || '<p>Ninguém colocou carro ainda.</p>'}
     ${out.length ? `<p style="margin-top:14px"><b>Sem carona:</b> ${out.map(i => nm(i) + (w(i) > 1 ? ` +${w(i) - 1}` : '')).join(', ')}</p>` : ''}
@@ -122,11 +186,11 @@ const V = {
 };
 
 function render(top) {
-  const quest = TABS.some(t => t[0] === view), [h, m] = V[view](), f = document.activeElement, key = f?.dataset?.act && [f.dataset.act, f.dataset.v];
+  const tab = view === 'radar' ? 'galera' : view, quest = TABS.some(t => t[0] === tab), [h, m] = V[view](), f = document.activeElement, key = f?.dataset?.act && [f.dataset.act, f.dataset.v];
   $('head').innerHTML = h; $('view').innerHTML = m;
   $('hero').className = ['entrar', 'carregando'].includes(view) ? 'tall' : ['inicio', 'resumo', 'vaquinha'].includes(view) ? '' : 'short';
   $('tabs').hidden = !quest;
-  $('tabs').innerHTML = TABS.map(([k, t, i]) => `<button data-act="go" data-v="${k}" ${k === view ? 'aria-current="page"' : ''}>${ic(i)}${t}</button>`).join('');
+  $('tabs').innerHTML = TABS.map(([k, t, i]) => `<button data-act="go" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${ic(i)}${t}</button>`).join('');
   if (top) $('scroll').scrollTop = 0;
   if (key) [...document.querySelectorAll('[data-act]')].find(e => e.dataset.act === key[0] && e.dataset.v === key[1])?.focus({ preventScroll: true });
   $('fAuth')?.addEventListener('submit', auth);
@@ -136,7 +200,7 @@ function render(top) {
 // ---------- navegação (o botão voltar do Android usa o histórico) ----------
 async function show(v, id) {
   try {
-    if (v === 'inicio') { q = null; await loadList(); } else if (q?.id !== id) await loadQuest(id);
+    if (v === 'inicio') { q = null; await loadList(); } else if (v === 'eventos') { await loadAgenda(); q = null; } else if (q?.id !== id) await loadQuest(id);
     view = v; render(true);
   } catch (e) { toast(explain(e)); if (view === 'carregando') { view = 'inicio'; q = null; render(true); } }
 }
@@ -179,14 +243,22 @@ function openQuest(e) {
   if (e) { $('qName').value = q.name; $('qPlace').value = q.place; $('qDate').value = q.date; $('qTime').value = q.time; $('qGoal').value = q.goal ? (q.goal / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''; }
   $('dQuest').showModal();
 }
+// abre "Criar rolê" já preenchido com um evento
+function fill(e) { openQuest(false); $('qName').value = e.n.slice(0, 50); $('qPlace').value = e.p.slice(0, 90); $('qDate').value = e.d < hoje() ? hoje() : e.d; $('qTime').value = e.t; }
 let armed = null; // apagar pede dois toques
 const twice = (el, fn) => { if (armed === el) { armed = null; return fn(); } armed = el; const t = el.textContent; el.textContent = 'Toque de novo para confirmar'; setTimeout(() => { if (armed === el) { armed = null; el.textContent = t; } }, 3500); };
 const mineIn = (t, col = 'user_id') => sb.from(t).delete().eq('quest_id', q.id).eq(col, me);
 const A = {
   go: v => go(v), open: id => go('resumo', id), close: (v, e) => e.closest('dialog').close(),
   mode: () => { signup = !signup; render(); },
-  logout: async () => { await sb.auth.signOut(); location.reload(); },
+  logout: async () => { unfollow(); await ok(sb.from('locations').delete().eq('user_id', me)).catch(() => {}); await sb.auth.signOut(); location.reload(); },
   newQuest: () => openQuest(false), editQuest: () => openQuest(true),
+  filtro: v => { filtro = v; render(); }, openLink: () => { $('fLink').reset(); clearErr('fLink'); $('dLink').showModal(); },
+  fromEvent: u => fill(agenda.events.find(e => e.u === u)),
+  share: () => { compass(); const id = q.id; toast('Procurando sua posição...'); geo().then(p => { pos = coords(p); return save(() => put(id, pos)); }).then(r => { if (r) { toast('Localização ligada para este rolê'); follow(id); } }, e => toast(geoErr(e))); },
+  unshare: () => { unfollow(); save(() => ok(sb.from('locations').delete().eq('quest_id', q.id).eq('user_id', me))); },
+  openLost: () => { compass(); $('fLost').reset(); clearErr('fLost'); $('dLost').showModal(); },
+  found: () => save(() => ok(sb.from('locations').update({ lost: false, meet: '' }).eq('quest_id', q.id).eq('user_id', me))),
   openJoin: () => { $('fJoin').reset(); clearErr('fJoin'); $('dJoin').showModal(); },
   invite: () => { const url = SITE + '?convite=' + q.invite; $('nLink').value = url; $('nZap').href = 'https://wa.me/?text=' + encodeURIComponent(`Bora pro rolê "${q.name}"? Entra aqui: ${url}`); $('dInvite').showModal(); },
   copyLink: (v, e) => A.copy($('nLink').value, e),
@@ -221,6 +293,16 @@ onForm('fQuest', async () => {
   if (editing) return saved(() => ok(sb.from('quests').update(d).eq('id', q.id)));
   try { const r = await ok(sb.from('quests').insert(d).select('id').single()); await go('resumo', r.id); } catch (e) { return explain(e); }
 });
+onForm('fLink', async () => {
+  const l = link($('kLink').value.match(/https:\/\/\S+/)?.[0]); if (!l) return 'Cole o link da página de um evento do Sympla, da Zig ou da Bilheteria Digital';
+  let e = agenda.events.find(x => x.u === l.url);
+  if (!e) { const { data, error } = await sb.functions.invoke('evento', { body: { url: l.url } }); if (error) return (await error.context?.json?.().catch(() => null))?.erro || 'Não consegui abrir o link. Tente de novo'; e = data; }
+  setTimeout(() => fill(e));
+});
+onForm('fLost', async () => { // sem GPS o aviso vai do mesmo jeito
+  const id = q.id, meet = $('lMeet').value.trim(); let p = {}; try { p = pos = coords(await geo()); } catch (e) { if (!meet) return geoErr(e) + '. Ou escreva onde você está'; }
+  const m = await saved(() => put(id, { ...p, lost: true, meet })); if (!m) follow(id); return m;
+});
 onForm('fJoin', async () => { try { await go('resumo', await join($('jLink').value)); } catch (e) { return explain(e); } });
 onForm('fPix', async () => {
   const pix_key = pixKey($('pType').value, $('pKey').value), pix_name = plain($('pName').value, 25), pix_city = plain($('pCity').value, 15);
@@ -244,7 +326,7 @@ async function shrink(file) { // foto de celular vira JPEG de até 1600 px
   c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return new Promise(r => c.toBlob(r, 'image/jpeg', .8));
 }
 
-window.setScene = f => { redraw = f; f(); }; window.getScene = () => ({ view, cars: q?.cars.length || 0, progress: q?.goal ? Math.min(1, raised() / q.goal) : 0 });
+window.setScene = f => { redraw = f; f(); }; window.getScene = () => ({ view, cars: q?.cars.length || 0, friends: view === 'radar' ? near().filter(l => l.b !== null) : [], heading: heading || 0, progress: q?.goal ? Math.min(1, raised() / q.goal) : 0 });
 const convite = new URLSearchParams(location.search).get('convite');
 if (convite) { localStorage.convite = convite; history.replaceState(null, '', location.pathname); }
 const { data: { session } } = await sb.auth.getSession();

@@ -5,7 +5,7 @@
 <title>DropQuest</title>
 <meta name="description" content="Organize o próximo rolê com a galera: presença, carros, compras, vaquinha e contas.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://iokttbkjhtcegcpwmzif.supabase.co; connect-src 'self' https://iokttbkjhtcegcpwmzif.supabase.co wss://iokttbkjhtcegcpwmzif.supabase.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://iokttbkjhtcegcpwmzif.supabase.co; connect-src 'self' https://ycarosj.github.io https://iokttbkjhtcegcpwmzif.supabase.co wss://iokttbkjhtcegcpwmzif.supabase.co">
 <meta name="theme-color" content="#0b0b0d">
 <meta name="apple-mobile-web-app-title" content="DropQuest">
 <link rel="manifest" href="manifest.webmanifest">
@@ -39,6 +39,13 @@
 
 <dialog id="dJoin"><form id="fJoin"><h2>Entrar num rolê</h2><label>Cole o link do convite<input id="jLink" required></label>
 <p class="err" role="alert"></p><button class="cta">Entrar no rolê</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
+
+<dialog id="dLost"><form id="fLost"><h2>Avisar que se perdeu</h2><p>Todos deste rolê vão ver sua localização por até 6 horas, ou até você parar.</p>
+<label>Onde você está ou onde se encontrar (opcional)<input id="lMeet" maxlength="80" placeholder="Do lado do bar, perto do palco"></label>
+<p class="err" role="alert"></p><button class="cta">Avisar a galera</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
+
+<dialog id="dLink"><form id="fLink"><h2>Criar rolê pelo link</h2><p>Funciona com eventos do Sympla, da Zig e da Bilheteria Digital.</p><label>Link do evento<input id="kLink" required autocomplete="off"></label>
+<p class="err" role="alert"></p><button class="cta">Puxar os dados</button><button type="button" class="cta lite" data-act="close">Cancelar</button></form></dialog>
 
 <dialog id="dInvite"><h2>Chamar a galera</h2><p>Quem tiver este link entra no rolê e vê tudo dele.</p><label>Link do convite<input id="nLink" readonly></label>
 <a class="cta" id="nZap" target="_blank" rel="noopener">Mandar no WhatsApp</a><button class="cta lite" data-act="copyLink">Copiar link</button><button class="cta lite" data-act="close">Fechar</button></dialog>

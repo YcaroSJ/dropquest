@@ -209,4 +209,27 @@ create policy recibos_criar on storage.objects for insert to authenticated with 
 
 -- tempo real
 alter publication supabase_realtime add table quests, members, cars, riders, items, payments, expenses;
+
+-- localização: cada um liga a sua, só o rolê vê e some sozinha em 6 horas, sem histórico
+create table locations (
+  quest_id uuid, user_id uuid default auth.uid(),
+  lat double precision check (lat between -90 and 90), lng double precision check (lng between -180 and 180), acc int check (acc >= 0),
+  lost boolean not null default false, meet text not null default '' check (length(meet) <= 80),
+  at timestamptz not null default now(), until timestamptz not null default now() + interval '6 hours',
+  primary key (quest_id, user_id), check ((lat is null) = (lng is null)),
+  foreign key (quest_id, user_id) references members on delete cascade
+);
+create function on_location() returns trigger language plpgsql set search_path = '' as $$ begin new.at := now(); return new; end $$;
+create trigger on_location before update on locations for each row execute function on_location();
+revoke all on locations from anon, authenticated;
+revoke execute on function on_location from public, anon, authenticated;
+grant select, insert (quest_id, lat, lng, acc, lost, meet), update (lat, lng, acc, lost, meet), delete on locations to authenticated;
+alter table locations enable row level security;
+create policy ver on locations for select to authenticated using (user_id = (select auth.uid()) or (until > now() and is_member(quest_id)));
+create policy ligar on locations for insert to authenticated with check (user_id = (select auth.uid()));
+create policy andar on locations for update to authenticated using (user_id = (select auth.uid()) and until > now());
+create policy desligar on locations for delete to authenticated using (user_id = (select auth.uid()));
+alter publication supabase_realtime add table locations;
+create extension if not exists pg_cron;
+select cron.schedule('apagar-localizacoes', '*/10 * * * *', 'delete from public.locations where until < now()');
 commit;

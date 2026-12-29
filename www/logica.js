@@ -68,3 +68,22 @@ export function pixCode({ key, name, city, v }) {
     f('54', (v / 100).toFixed(2)) + f('58', 'BR') + f('59', plain(name, 25)) + f('60', plain(city, 15)) + f('62', f('05', '***')) + '6304';
   return s + crc16(s);
 }
+
+// localização: distância em metros, rumo em graus (0 = norte) e textos
+const rad = g => g * Math.PI / 180;
+export function dist(a, b) {
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+export function rumo(a, b) {
+  const y = Math.sin(rad(b.lng - a.lng)) * Math.cos(rad(b.lat)), x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lng - a.lng));
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+export const ponto = g => ['ao norte', 'a nordeste', 'a leste', 'a sudeste', 'ao sul', 'a sudoeste', 'a oeste', 'a noroeste'][Math.round(g / 45) % 8];
+export const metros = d => d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${(d / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`;
+
+// período do filtro de eventos, em AAAA-MM-DD; fim de semana vai de sexta a domingo
+export function periodo(f, hoje) {
+  const mais = n => new Date(Date.parse(hoje + 'T12:00Z') + n * 864e5).toISOString().slice(0, 10), ate = (7 - new Date(hoje + 'T12:00Z').getUTCDay()) % 7;
+  return f === 'hoje' ? [hoje, hoje] : f === 'fds' ? [mais(Math.max(0, ate - 2)), mais(ate)] : f === 'mes' ? [hoje, mais(30)] : [hoje, '9999'];
+}

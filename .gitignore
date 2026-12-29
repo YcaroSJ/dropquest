@@ -2,3 +2,4 @@ node_modules/
 *.p12
 *.jks
 www/dropquest.apk
+www/eventos.json

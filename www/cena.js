@@ -86,6 +86,20 @@ if (R) {
       const m = group(g, 1.35, 0, .85); m.rotation.y = -.35; add(m, box(.72, .62, .42), FORTE, 0, .33); add(m, box(.5, .3, .1), ROXO, 0, .26, .25); add(m, new T.TorusGeometry(.14, .035, 6, 12), CINZA, 0, .68);
       return [5.6, 3, .55, t => { up.forEach((b, i) => b.position.y = .95 + Math.sin(t / 600 + i * 1.4) * .05); cones.forEach(k => k.scale.setScalar(1 + Math.max(0, Math.sin(t / 190)) * .07)); }, -.1];
     },
+    radar(g) { // pinos na direção real de cada um; quem se perdeu pula
+      add(g, cyl(2.5, 2.6, .16, 32), CHAO, 0, -.08); for (const r of [.8, 1.55, 2.3]) add(g, new T.TorusGeometry(r, .02, 6, 48), ROXO, 0, .02, 0, glow(ROXO, .5)).rotation.x = Math.PI / 2;
+      const beam = add(g, new T.CircleGeometry(2.3, 12, 0, .7), LILAS, 0, .03, 0, { transparent: true, opacity: .3, side: T.DoubleSide, depthWrite: false, ...glow(ROXO, .8) }); beam.rotation.x = -Math.PI / 2;
+      const pin = c => { const p = group(g); add(p, cone(.17, .5, 8), c, 0, .27).rotation.x = Math.PI; add(p, ball(.24, 1), c, 0, .62); return p; }, eu = pin(BRANCO), all = [LILAS, ROXO, LILAS, ROXO, LILAS, ROXO, LILAS, ROXO].map(pin);
+      return [5.4, 2.6, .35, (t, s) => { beam.rotation.z = -t / 900; eu.position.y = Math.sin(t / 500) * .04; all.forEach((p, i) => { const f = s.friends[i]; p.visible = !!f; if (!f) return; const a = (f.b - s.heading) * Math.PI / 180, r = .5 + 1.75 * Math.min(1, Math.log10(1 + f.d) / 3.5); p.position.set(Math.sin(a) * r, f.lost ? Math.abs(Math.sin(t / 220)) * .45 : 0, -Math.cos(a) * r); }); }, 0];
+    },
+    eventos(g) { // palco
+      add(g, box(4.4, .4, 2.2), CHAO, 0, -.2); add(g, box(3.4, .3, 1.5), GRAFITE, 0, .15, -.2); for (const x of [-1.75, 1.75]) add(g, box(.1, 2.6, .1), CINZA, x, 1.3, -.9); add(g, box(3.6, .1, .1), CINZA, 0, 2.6, -.9);
+      add(g, box(2.3, 1.2, .06), FORTE, 0, 1.35, -.92, glow(FORTE, .5)); const bars = [...Array(7)].map((_, i) => add(g, box(.18, 1, .04), LILAS, -.84 + i * .28, 1, -.86, glow(LILAS, .7)));
+      const cones = [-1.3, 1.3].flatMap(x => [.5, 1.15].map(y => { const c = add(g, cyl(.24, .24, .06, 16), LILAS, x, y + .3, .12, glow(ROXO, .4)); c.rotation.x = Math.PI / 2; return c; })); for (const x of [-1.3, 1.3]) add(g, box(.72, 1.45, .5), PRETO, x, 1.02, -.15);
+      const beams = [-1, 0, 1].map(x => { const b = group(g, x, 2.55, -.8); add(b, new T.ConeGeometry(.45, 2.2, 16, 1, true), LILAS, 0, -1.1, 0, { transparent: true, opacity: .16, side: T.DoubleSide, depthWrite: false, ...glow(LILAS, .8) }); return b; });
+      const crowd = [...Array(9)].map((_, i) => { const p = group(g, -1.8 + i * .45, 0, .72 + i % 2 * .2); add(p, ball(.15, 1), i % 3 ? CINZA : LILAS, 0, .42); add(p, cyl(.12, .17, .32, 8), GRAFITE, 0, .16); return p; });
+      return [5, 3, 1.15, t => { bars.forEach((b, i) => { const h = .25 + Math.abs(Math.sin(t / 260 + i * 1.3)) * .8; b.scale.y = h; b.position.y = .85 + h / 2; }); cones.forEach(c => c.scale.setScalar(1 + Math.max(0, Math.sin(t / 190)) * .08)); beams.forEach((b, i) => { b.rotation.z = Math.sin(t / 900 + i * 2) * .4; b.rotation.x = -.35; }); crowd.forEach((p, i) => p.position.y = Math.max(0, Math.sin(t / 190 + i)) * .1); }, -.2];
+    },
     vaquinha(g) { // o pote enche conforme a vaquinha
       const N = 63, coins = []; let pos = 0;
       for (let i = 0; i < N; i++) { const l = Math.floor(i / 7), k = i % 7, a = k * Math.PI / 3 + l * .5; const c = coin(g, k ? Math.cos(a) * .64 : 0, 0, k ? Math.sin(a) * .64 : 0, i * 5 + l); c.userData.y = .1 + l * .185; c.rotation.set(Math.sin(i * 7) * .12, 0, Math.cos(i * 5) * .12); coins.push(c); }

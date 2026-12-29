@@ -49,9 +49,26 @@ update members set r = 'nao' where user_id = auth.uid();
 do $$ begin assert (select count(*) from riders) = 0, 'carona ficou presa'; end $$;
 select pg_temp.eu('c');
 do $$ begin assert (select count(*) from expenses) + (select count(*) from payments) + (select count(*) from log) = 0, 'estranho vê dinheiro'; end $$;
+select pg_temp.nega('insert into locations (quest_id, lat, lng) select q, -16.7, -49.2 from t'); -- de fora do rolê
+select pg_temp.eu('b');
+insert into locations (quest_id, lat, lng, acc) select q, -16.7, -49.2, 10 from t;
+select pg_temp.nega('update locations set until = now() + interval ''9 days''');
+select pg_temp.nega('insert into locations (quest_id, user_id, lat, lng) select q, ''00000000-0000-0000-0000-00000000000a'', 1, 1 from t');
+update locations set lost = true, meet = 'Bar';
+select pg_temp.eu('a');
+do $$ begin assert (select count(*) from locations where lost) = 1, 'rolê não vê quem se perdeu'; end $$;
+select pg_temp.nega('update locations set lat = 0, lng = 0'); select pg_temp.nega('delete from locations');
+select pg_temp.eu('c');
+do $$ begin assert (select count(*) from locations) = 0, 'estranho vê localização'; end $$;
+reset role; update locations set until = now() - interval '1 minute' where quest_id = (select q from t); set local role authenticated;
+select pg_temp.eu('a');
+do $$ begin assert (select count(*) from locations) = 0, 'localização vencida aparece'; end $$;
+select pg_temp.eu('b');
+select pg_temp.nega('update locations set lat = 0, lng = 0'); -- vencida não anda
+delete from locations; insert into locations (quest_id) select q from t; -- religar funciona, mesmo sem GPS
 reset role;
 set local role anon;
-select pg_temp.nega('select * from quests');
+select pg_temp.nega('select * from quests'); select pg_temp.nega('select * from locations');
 reset role;
 rollback;
 select 'TODAS AS REGRAS PASSARAM' as resultado;
