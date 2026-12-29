@@ -24,11 +24,26 @@ if (R) {
     // o carro anda para +x; 153 = raio da roda (.17) x 900, a velocidade da estrada
     return t => { for (const w of wheels) w.rotation.y = -t / 153; g.position.y = .06 + Math.sin(t / 110 + x) * .012; };
   }
+  // easter egg: outdoors da galera na beira da estrada, um por vez
+  const ADS = [['Pampersbank', '#f1eff7', '#6d28d9'], ['Coelho Design', '#6d28d9', '#ffffff'], ['Lua Postes', '#131317', '#c4b5fd'], ['Colunas Ribeiro', '#c4b5fd', '#131317']].map(([name, bg, ink]) => {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), map = new T.CanvasTexture(c); c.width = 512; c.height = 232; map.encoding = T.sRGBEncoding; map.anisotropy = 4;
+    const draw = () => {
+      const lines = name.split(' '); x.fillStyle = bg; x.fillRect(0, 0, 512, 232); x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle';
+      let size = lines.length > 1 ? 108 : 130; do x.font = `${size -= 2}px "Bagel Fat One", sans-serif`; while (lines.some(l => x.measureText(l).width > 460));
+      lines.forEach((l, i) => x.fillText(l, 256, 120 + (i - (lines.length - 1) / 2) * size * .95)); map.needsUpdate = true;
+    };
+    draw(); document.fonts.load('40px "Bagel Fat One"').then(draw); return map;
+  });
+  function billboard(p, W) {
+    const g = group(p, 0, 0, -.75), gap = W + 2.5; for (const x of [-.65, .65]) add(g, cyl(.045, .045, 1.35, 6), CINZA, x, .67, -.06); add(g, box(2.2, 1.03, .08), CINZA, 0, 1.74, -.05);
+    const face = new T.Mesh(new T.PlaneGeometry(2.08, .94), new T.MeshBasicMaterial({ map: ADS[0] })); face.position.set(0, 1.74, .001); g.add(face);
+    return t => { const d = t / 900 + 1.5, k = W - d % gap, e = Math.min(1, Math.min(k, W - k) / .8); g.visible = e > 0; g.position.x = k - W / 2; g.scale.setScalar(Math.max(.001, e)); face.material.map = ADS[Math.floor(d / gap) % ADS.length]; };
+  }
   function road(p, W) { // a paisagem anda e some nas bordas
     add(p, box(W, .3, 3.4), CHAO, 0, -.15); add(p, box(W, .04, 1.5), PRETO, 0, .02, .35);
-    const things = [], n = 5, step = W / n;
+    const things = [], n = 5, step = W / n, ad = billboard(p, W);
     for (let i = 0; i < n; i++) { things.push([add(p, box(.5, .02, .07), LILAS, 0, .05, .35), i * step, 0]); things.push([tree(p, 0, -1, .8 + i % 3 * .18), i * step + .4, 1]); if (i % 2) things.push([tree(p, 0, 1.45, .34), i * step, 1]); }
-    return t => { for (const [m, x, fade] of things) { const k = (((x - t / 900) % W) + W) % W; m.position.x = k - W / 2; const e = Math.min(1, Math.min(k, W - k) / .5); fade ? m.scale.setScalar(Math.max(.001, e * (m.userData.s ??= m.scale.x || 1))) : m.scale.set(Math.max(.001, e), 1, 1); } };
+    return t => { ad(t); for (const [m, x, fade] of things) { const k = (((x - t / 900) % W) + W) % W; m.position.x = k - W / 2; const e = Math.min(1, Math.min(k, W - k) / .5); fade ? m.scale.setScalar(Math.max(.001, e * (m.userData.s ??= m.scale.x || 1))) : m.scale.set(Math.max(.001, e), 1, 1); } };
   }
   const coin = (p, x, y, z, i) => { const c = add(p, cyl(.3, .3, .09, 14), [LILAS, ROXO, BRANCO][i % 3], x, y, z, { metalness: .15, roughness: .4 }); return c; };
 
